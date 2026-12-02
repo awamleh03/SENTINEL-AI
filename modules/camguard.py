@@ -25,9 +25,9 @@ except ImportError:
     YOLO = None
     YOLO_AVAILABLE = False
 
-from modules.auth import token_required
+from modules.auth import scanner_token_required, token_required
 from modules.database import save_scan_record, save_alert_record
-from modules.request_limit import enforce
+from modules.request_limit import caller_key, enforce
 
 _MAX_IMAGE_BYTES = 5 * 1024 * 1024
 _MAX_PIXELS = 8_000_000
@@ -265,9 +265,9 @@ def _safe_camera_id(raw):
 
 
 @camguard_bp.route('/analyze', methods=['POST'])
-@token_required
+@scanner_token_required
 def analyze():
-    blocked = enforce('camguard', 20, 60, str(request.current_user.id))
+    blocked = enforce('camguard', 20, 60, caller_key())
     if blocked:
         return blocked
     try:
@@ -379,7 +379,7 @@ def analyze():
 
 
 @camguard_bp.route('/health', methods=['GET'])
-@token_required
+@scanner_token_required
 def health():
     try_load = str(request.args.get('load', '0')).lower() in ('1', 'true', 'yes')
     if try_load and _YOLO_MODEL_INSTANCE is None and YOLO_AVAILABLE:

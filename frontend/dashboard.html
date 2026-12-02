@@ -1812,9 +1812,32 @@ function showToast(msg, type = 'ok') {
 
 function authHeaders() {
   const h = {};
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem('token') || sessionStorage.getItem('demoToken');
   if (token) h['Authorization'] = 'Bearer ' + token;
   return h;
+}
+
+async function ensureDemoToken(force) {
+  if (localStorage.getItem('token')) return;
+  if (!force && sessionStorage.getItem('demoToken')) return;
+  try {
+    const res = await fetch('/api/auth/demo', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.token) sessionStorage.setItem('demoToken', data.token);
+  } catch (_) {}
+}
+
+async function authedFetch(url, options) {
+  options = options || {};
+  await ensureDemoToken(false);
+  const headers = { ...(options.headers || {}), ...authHeaders() };
+  let res = await fetch(url, { ...options, headers });
+  if (res.status === 401 && !localStorage.getItem('token')) {
+    await ensureDemoToken(true);
+    const retryHeaders = { ...(options.headers || {}), ...authHeaders() };
+    res = await fetch(url, { ...options, headers: retryHeaders });
+  }
+  return res;
 }
 
 function esc(s) {
@@ -3704,17 +3727,17 @@ document.getElementById('docScanBtn')?.addEventListener('click', async () => {
     if (file) {
       const fd = new FormData();
       fd.append('file', file);
-      res = await fetch('/api/docguard/scan', { method: 'POST', body: fd, headers: authHeaders() });
+      res = await authedFetch('/api/docguard/scan', { method: 'POST', body: fd });
     } else {
-      res = await fetch('/api/docguard/analyze-text', {
+      res = await authedFetch('/api/docguard/analyze-text', {
         method: 'POST',
-        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, filename: 'pasted_text.txt' })
       });
       if (!res.ok) {
-        res = await fetch('/api/docguard/scan', {
+        res = await authedFetch('/api/docguard/scan', {
           method: 'POST',
-          headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text, filename: 'pasted_text.txt' })
         });
       }
@@ -3808,9 +3831,9 @@ document.getElementById('mailScanBtn')?.addEventListener('click', async () => {
   if (!sender && !subject && !body) { showToast(currentLang==='ar'?'أدخل بيانات البريد':'Enter email fields', 'warn'); return; }
   btn.disabled = true; btn.classList.add('loading');
   try {
-    const res = await fetch('/api/mailguard/classify', {
+    const res = await authedFetch('/api/mailguard/classify', {
       method: 'POST',
-      headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sender, subject, body, content_type: 'text/plain' })
     });
     const data = await res.json();
@@ -3957,7 +3980,7 @@ document.getElementById('sgStream')?.addEventListener('click', function () {
 async function loadCamHealth() {
   const box = document.getElementById('camHealthNote');
   try {
-    const res = await fetch('/api/camguard/health', { headers: authHeaders() });
+    const res = await authedFetch('/api/camguard/health');
     const data = await res.json();
     if (!res.ok) throw new Error('health');
     const yolo = data.yolo_model_loaded
@@ -4016,7 +4039,7 @@ document.getElementById('camScanBtn')?.addEventListener('click', async () => {
     fd.append('frame', file);
     fd.append('image', file);
     fd.append('camera_id', document.getElementById('camId').value || 'default');
-    const res = await fetch('/api/camguard/analyze', { method: 'POST', body: fd, headers: authHeaders() });
+    const res = await authedFetch('/api/camguard/analyze', { method: 'POST', body: fd });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed');
     const tags = data.scene?.tags || data.tags || [];
@@ -4083,11 +4106,11 @@ document.getElementById('scanScanBtn')?.addEventListener('click', async () => {
     if (file) {
       const fd = new FormData();
       fd.append('file', file);
-      res = await fetch('/api/scanguard/analyze', { method: 'POST', body: fd, headers: authHeaders() });
+      res = await authedFetch('/api/scanguard/analyze', { method: 'POST', body: fd });
     } else {
-      res = await fetch('/api/scanguard/analyze', {
+      res = await authedFetch('/api/scanguard/analyze', {
         method: 'POST',
-        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: text, text, filename: 'pasted.txt' })
       });
     }

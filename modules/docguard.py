@@ -19,9 +19,9 @@ try:
 except ImportError:
     PdfReader = None
 
-from modules.auth import token_required
+from modules.auth import scanner_token_required
 from modules.database import db, save_scan_record
-from modules.request_limit import enforce
+from modules.request_limit import caller_key, enforce
 
 _MAX_TEXT = 1_000_000
 _MAX_FILE = 5 * 1024 * 1024
@@ -233,9 +233,9 @@ def analyze_text(text, filename=None):
 
 
 @docguard_bp.route('/scan', methods=['POST'])
-@token_required
+@scanner_token_required
 def scan_pdf():
-    blocked = enforce('docguard', 30, 60, str(request.current_user.id))
+    blocked = enforce('docguard', 30, 60, caller_key())
     if blocked:
         return blocked
     file = request.files.get('file')
@@ -291,9 +291,9 @@ def scan_pdf():
 
 
 @docguard_bp.route('/analyze-text', methods=['POST'])
-@token_required
+@scanner_token_required
 def analyze_text_endpoint():
-    blocked = enforce('docguard', 30, 60, str(request.current_user.id))
+    blocked = enforce('docguard', 30, 60, caller_key())
     if blocked:
         return blocked
     data = request.get_json(silent=True)

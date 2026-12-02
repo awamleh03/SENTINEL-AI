@@ -9,9 +9,9 @@ import json
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from flask import Blueprint, request, jsonify, current_app
-from modules.auth import token_required
+from modules.auth import scanner_token_required, token_required
 from modules.database import save_scan_record, save_alert_record
-from modules.request_limit import enforce
+from modules.request_limit import caller_key, enforce
 
 _MAX_TEXT = 1_000_000
 _ALLOWED_EXT = {'txt', 'log', 'py', 'js', 'html', 'csv', 'json', 'out', 'err', 'md'}
@@ -366,9 +366,9 @@ def _load_input_from_request():
 
 
 @scanguard_bp.route('/analyze', methods=['POST'])
-@token_required
+@scanner_token_required
 def analyze():
-    blocked = enforce('scanguard', 20, 60, str(request.current_user.id))
+    blocked = enforce('scanguard', 20, 60, caller_key())
     if blocked:
         return blocked
     try:

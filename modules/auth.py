@@ -78,6 +78,8 @@ def token_required(f):
         payload, error = decode_token(token, current_app._get_current_object())
         if error:
             return jsonify({'error': error}), 401
+        if payload.get('demo') is True and not payload.get('user_id'):
+            return jsonify({'error': 'User not found or inactive'}), 401
 
         with current_app.app_context():
             user = db.session.get(User, payload.get('user_id'))
@@ -114,7 +116,7 @@ def load_optional_user():
     if len(parts) != 2 or parts[0].lower() != 'bearer':
         return None
     payload, error = decode_token(parts[1], current_app._get_current_object())
-    if error:
+    if error or (payload.get('demo') is True and not payload.get('user_id')):
         return None
     with current_app.app_context():
         user = db.session.get(User, payload.get('user_id'))
@@ -123,6 +125,48 @@ def load_optional_user():
         if int(payload.get('tv') or 0) != int(user.token_version or 0):
             return None
     return user
+
+
+def generate_demo_token(app):
+    """Scanner-only credential. It has no user id, so account routes reject it."""
+    now = datetime.datetime.utcnow()
+    payload = {
+        'demo': True,
+        'exp': now + datetime.timedelta(hours=2),
+        'iat': now,
+    }
+    return jwt.encode(payload, app.config['JWT_SECRET_KEY'], algorithm='HS256')
+
+
+def scanner_token_required(f):
+    """Accept a real user session or a short-lived demo scan token.
+
+    Account, admin, and configuration routes keep using token_required.
+    """
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Authorization header is missing'}), 401
+        parts = auth_header.split()
+        if len(parts) != 2 or parts[0].lower() != 'bearer':
+            return jsonify({'error': 'Invalid authorization header format'}), 401
+        payload, error = decode_token(parts[1], current_app._get_current_object())
+        if error:
+            return jsonify({'error': error}), 401
+        if payload.get('demo') is True and not payload.get('user_id'):
+            request.current_user = None
+            request.demo_scan = True
+            return f(*args, **kwargs)
+        with current_app.app_context():
+            user = db.session.get(User, payload.get('user_id'))
+            if not user or not user.is_active:
+                return jsonify({'error': 'User not found or inactive'}), 401
+            if int(payload.get('tv') or 0) != int(user.token_version or 0):
+                return jsonify({'error': 'Token has been revoked'}), 401
+        request.current_user = user
+        return f(*args, **kwargs)
+    return decorated
 
 
 def optional_token_required(f):
@@ -181,6 +225,16 @@ def validate_user_input(data, require_password=True):
         errors.extend(validate_password(password))
 
     return errors
+
+
+@auth_bp.route('/demo', methods=['POST'])
+def demo_session():
+    """Issue a scanner-only token for the dashboard guest example."""
+    blocked = enforce('demo-token', 30, 3600, _client_ip_or_none() or 'unknown')
+    if blocked:
+        return blocked
+    token = generate_demo_token(current_app._get_current_object())
+    return jsonify({'token': token, 'expires_in': 7200, 'scope': 'scan'}), 200
 
 
 @auth_bp.route('/register', methods=['POST'])

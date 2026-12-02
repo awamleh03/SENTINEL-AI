@@ -8,11 +8,24 @@ import time
 from collections import defaultdict
 from threading import Lock
 
-from flask import current_app, jsonify
+from flask import current_app, jsonify, request
 
 _lock = Lock()
 _hits = defaultdict(list)
 _MAX_KEYS = 10000
+
+
+def caller_key():
+    """Rate-limit key: the signed-in user, or the client IP for a demo scan."""
+    user = getattr(request, 'current_user', None)
+    if user is not None and getattr(user, 'id', None) is not None:
+        return f'user:{user.id}'
+    try:
+        from modules.events import get_client_ip
+        ip = get_client_ip()
+    except Exception:
+        ip = getattr(request, 'remote_addr', None)
+    return f'ip:{ip or "unknown"}'
 
 
 def enforce(scope, limit, window_seconds, identity):
