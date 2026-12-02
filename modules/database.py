@@ -36,6 +36,8 @@ class User(db.Model):
     last_name = Column(String(80), nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
     is_admin = Column(Boolean, default=False, nullable=False)
+    # Incremented when the password changes so previously issued JWTs stop working.
+    token_version = Column(Integer, default=0, nullable=False, server_default='0')
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     last_login = Column(DateTime, nullable=True)
 
@@ -310,8 +312,17 @@ class NotificationChannel(db.Model):
 
     def _parsed_config(self):
         import json
+        if not self.config:
+            return {}
+        raw = self.config
         try:
-            return json.loads(self.config) if self.config else {}
+            from flask import current_app
+            from modules.secretbox import open_config
+            raw = open_config(current_app.config.get('SECRET_KEY') or '', raw)
+        except Exception:
+            raw = self.config
+        try:
+            return json.loads(raw) if isinstance(raw, str) else {}
         except (json.JSONDecodeError, TypeError):
             return {}
 
@@ -664,10 +675,30 @@ class PasswordResetToken(db.Model):
         return f'<PasswordResetToken user={self.user_id} used={self.used_at is not None}>'
 
 
+def _ensure_token_version_column():
+    """Add users.token_version on databases created before that column existed."""
+    from sqlalchemy import inspect, text
+    try:
+        insp = inspect(db.engine)
+        if 'users' not in insp.get_table_names():
+            return
+        cols = {c['name'] for c in insp.get_columns('users')}
+        if 'token_version' in cols:
+            return
+        db.session.execute(text(
+            'ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0'
+        ))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.exception('Could not add users.token_version')
+
+
 def init_db(app):
     try:
         with app.app_context():
             db.create_all()
+            _ensure_token_version_column()
             logger.info("Database tables initialized successfully.")
     except Exception as e:
         logger.error(f"Failed to initialize database: {str(e)}")

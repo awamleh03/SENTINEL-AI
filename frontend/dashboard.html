@@ -3869,7 +3869,15 @@ function _fmtPct(n) {
 async function fetchSysStatus() {
   try {
     const res = await fetch('/api/sysguard/status', { headers: authHeaders() });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) {
+      const msg = currentLang === 'ar'
+        ? 'مقاييس الجهاز متاحة للمسؤول فقط.'
+        : 'Host metrics are available to administrators only.';
+      const extra = document.getElementById('sysExtra');
+      if (extra) { extra.className = 'empty-state'; extra.textContent = msg; }
+      return;
+    }
     if (!res.ok) throw new Error(data.error || 'Failed');
 
     const cpu = _numMetric(data.cpu_percent ?? data.cpu);

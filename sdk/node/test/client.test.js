@@ -172,13 +172,14 @@ test('verifyKey issues a GET and returns the whole payload', async () => {
 
 // --- failure behaviour -----------------------------------------------------
 
-test('timeout fails OPEN by default', async () => {
+test('timeout fails CLOSED by default', async () => {
   await withServer(slow(150), async (baseUrl) => {
     const out = await clientFor(baseUrl, { timeoutMs: 40 }).checkAcl({ path: '/x' });
     assert.equal(out.ok, false);
     assert.equal(out.error.code, 'timeout');
-    assert.equal(out.result.decision, 'allow');
-    assert.equal(out.result.action_taken, 'allowed');
+    assert.equal(out.result.decision, 'block');
+    assert.equal(out.result.action_taken, 'blocked');
+    assert.equal(out.result.allowed, false);
     assert.equal(out.result.unavailable, true);
   });
 });
@@ -202,7 +203,7 @@ test('failureMode "throw" surfaces the SentinelError', async () => {
   });
 });
 
-test('an unreachable service is reported as network_error and fails open', async () => {
+test('an unreachable service fails closed by default', async () => {
   const client = new SentinelClient({
     baseUrl: 'http://sentinel.invalid',
     apiKey: API_KEY,
@@ -213,6 +214,21 @@ test('an unreachable service is reported as network_error and fails open', async
   const out = await client.checkRateLimit({ path: '/x' });
   assert.equal(out.ok, false);
   assert.equal(out.error.code, 'network_error');
+  assert.equal(out.result.decision, 'block');
+  assert.equal(out.result.action_taken, 'blocked');
+});
+
+test('failureMode open still allows traffic when the service is unreachable', async () => {
+  const client = new SentinelClient({
+    baseUrl: 'http://sentinel.invalid',
+    apiKey: API_KEY,
+    failureMode: 'open',
+    fetchImpl: async () => {
+      throw new TypeError('fetch failed');
+    },
+  });
+  const out = await client.checkRateLimit({ path: '/x' });
+  assert.equal(out.ok, false);
   assert.equal(out.result.decision, 'allow');
 });
 
@@ -252,7 +268,7 @@ test('the logger receives a warning when a check degrades', async () => {
     await client.checkAcl({ path: '/x' });
   });
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /failing open/);
+  assert.match(warnings[0], /failing closed/);
 });
 
 // --- combined guard --------------------------------------------------------
@@ -411,18 +427,18 @@ test('a degraded ACL check never grants a bypass', async () => {
   }), async (baseUrl) => {
     const decision = await createGuard({ client: clientFor(baseUrl) })({ path: '/admin' });
     assert.equal(decision.allow, false);
-    assert.equal(decision.enforcedBy, 'ratelimit');
+    assert.equal(decision.enforcedBy, 'acl');
     assert.deepEqual(decision.bypassed, []);
     assert.equal(decision.degraded, true);
   });
 });
 
-test('guard keeps allowing traffic when a check degrades, and flags it', async () => {
+test('failureMode open keeps allowing traffic when a check degrades, and flags it', async () => {
   await withServer(router({
     ...HEALTHY,
     'POST /api/ratelimit/check': { status: 503, payload: { error: 'unavailable' } },
   }), async (baseUrl) => {
-    const decision = await createGuard({ client: clientFor(baseUrl) })({ path: '/x' });
+    const decision = await createGuard({ client: clientFor(baseUrl, { failureMode: 'open' }) })({ path: '/x' });
     assert.equal(decision.allow, true);
     assert.equal(decision.degraded, true);
     assert.equal(decision.checks.ratelimit.ok, false);

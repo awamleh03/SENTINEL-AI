@@ -5,3 +5,6 @@ logs/
 sentinel-ai-onprem.tar
 node_modules/
 .next/
+sentinel.db
+sentinel_dev.db
+uploads/

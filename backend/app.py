@@ -121,92 +121,7 @@ def _register_api_utility_routes(app):
     @app.route('/api/')
     @app.route('/api/health')
     def health_check():
-        return jsonify({
-            'status': 'ok',
-            'service': 'SENTINEL-AI',
-            'timestamp': datetime.datetime.utcnow().isoformat(),
-            'version': '1.0.0',
-            'endpoints': {
-                'auth': [
-                    'POST /api/auth/register',
-                    'POST /api/auth/login',
-                    'GET  /api/auth/me',
-                    'POST /api/auth/change-password',
-                    'GET  /api/auth/users (admin)'
-                ],
-                'docguard': [
-                    'POST /api/docguard/scan',
-                    'POST /api/docguard/analyze-text'
-                ],
-                'mailguard': [
-                    'POST /api/mailguard/classify',
-                    'POST /api/mailguard/batch'
-                ],
-                'sysguard': [
-                    'GET /api/sysguard/status',
-                    'GET /api/sysguard/history',
-                    'GET /api/sysguard/processes'
-                ],
-                'camguard': [
-                    'POST /api/camguard/analyze',
-                    'GET  /api/camguard/health',
-                    'POST /api/camguard/reset'
-                ],
-                'scanguard': [
-                    'POST /api/scanguard/analyze',
-                    'GET  /api/scanguard/rules'
-                ],
-                'sites': [
-                    'POST /api/sites',
-                    'GET  /api/sites',
-                    'GET  /api/sites/<id>',
-                    'PATCH /api/sites/<id>',
-                    'DELETE /api/sites/<id>',
-                    'POST /api/sites/<id>/keys',
-                    'GET  /api/sites/<id>/keys',
-                    'POST /api/keys/<id>/revoke',
-                    'POST /api/keys/<id>/rotate',
-                    'GET  /api/apikey-info'
-                ],
-                'common': [
-                    'GET  /api/scans',
-                    'GET  /api/scans/<id>',
-                    'GET  /api/alerts',
-                    'POST /api/alerts/<id>/read'
-                ],
-                'events': [
-                    'GET  /api/events (filters: site_id, event_type, threat_type, decision, action_taken, ip_address, path, date_from, date_to, page, per_page)',
-                    'GET  /api/events/<id>',
-                    'POST /api/events/purge (admin)'
-                ],
-                'notifications': [
-                    'GET/POST /api/notifications/channels',
-                    'GET/PATCH/DELETE /api/notifications/channels/<id>',
-                    'POST /api/notifications/channels/<id>/test',
-                    'GET  /api/notifications/log (filters: status, channel_id, page, per_page)'
-                ],
-                'policies': [
-                    'GET/POST /api/policies (filter: site_id)',
-                    'GET/PATCH/DELETE /api/policies/<id>',
-                    'POST /api/policies/<id>/rules',
-                    'PATCH/DELETE /api/policies/rules/<id>',
-                    'POST /api/policies/evaluate (auth: bearer or X-API-Key)'
-                ],
-                'ratelimit': [
-                    'GET/POST /api/ratelimit/rules (filter: site_id)',
-                    'GET/PATCH/DELETE /api/ratelimit/rules/<id>',
-                    'POST /api/ratelimit/check (auth: bearer or X-API-Key)'
-                ],
-                'botguard': [
-                    'POST /api/botguard/evaluate (monitor-only; auth: bearer or X-API-Key)'
-                ],
-                'acl': [
-                    'GET/POST /api/acl/rules (filters: site_id, list_type)',
-                    'GET/PATCH/DELETE /api/acl/rules/<id>',
-                    'POST /api/acl/check (auth: bearer or X-API-Key)'
-                ]
-            }
-        }), 200
+        return jsonify({'status': 'ok', 'service': 'SENTINEL-AI'}), 200
 
     @app.route('/api/scans', methods=['GET'])
     @token_required
@@ -329,13 +244,14 @@ def _register_api_utility_routes(app):
                 payload['users'] = {'total': User.query.count()}
             return jsonify(payload), 200
         except Exception as e:
-            return jsonify({'error': f'Summary failed: {str(e)[:200]}'}), 500
+            app.logger.exception('Dashboard summary failed')
+            return jsonify({'error': 'Summary failed'}), 500
 
 
 def _register_error_handlers(app):
     @app.errorhandler(400)
     def bad_request(e):
-        return jsonify({'error': 'Bad request', 'detail': str(e)[:200]}), 400
+        return jsonify({'error': 'Bad request'}), 400
 
     @app.errorhandler(401)
     def unauthorized(e):
@@ -361,10 +277,24 @@ def _register_error_handlers(app):
         return jsonify({'error': 'Internal server error'}), 500
 
 
+def _require_production_secrets(config_name, config):
+    if config_name != 'prod':
+        return
+    for name in ('SECRET_KEY', 'JWT_SECRET_KEY'):
+        value = getattr(config, name, None)
+        if not isinstance(value, str) or len(value) < 32:
+            raise RuntimeError(
+                f'{name} must be set to a random value of at least 32 characters'
+            )
+
+
 def create_app(config_name=None):
     if config_name is None:
         config_name = os.environ.get('FLASK_ENV', 'dev')
+    if config_name == 'production':
+        config_name = 'prod'
     config = config_by_name.get(config_name, config_by_name['dev'])
+    _require_production_secrets(config_name, config)
 
     app = Flask(__name__,
                 static_folder=None,
@@ -378,10 +308,10 @@ def create_app(config_name=None):
     _setup_logging(app)
 
     CORS(app, resources={r'/api/*': {
-        'origins': '*',
-        'supports_credentials': True,
+        'origins': app.config.get('CORS_ORIGINS') or [],
+        'supports_credentials': False,
         'expose_headers': ['Content-Length', 'Content-Type'],
-        'allow_headers': ['Content-Type', 'Authorization', 'X-Requested-With']
+        'allow_headers': ['Content-Type', 'Authorization', 'X-Requested-With', 'X-API-Key']
     }})
     app.config['CORS_HEADERS'] = 'Content-Type'
 
@@ -412,10 +342,23 @@ def create_app(config_name=None):
             except Exception:
                 pass
 
+    @app.after_request
+    def _security_headers(response):
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+        # The dashboard is a single HTML file with inline scripts, so a strict
+        # script-src would blank the UI. frame-ancestors still blocks clickjacking.
+        response.headers['Content-Security-Policy'] = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+        if request.is_secure:
+            response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
+        return response
+
     app.logger.info("SENTINEL-AI app created successfully.")
     return app
 
 
 if __name__ == '__main__':
     app = create_app(os.environ.get('FLASK_ENV', 'dev'))
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(host='127.0.0.1', port=5000, debug=False, use_reloader=False)

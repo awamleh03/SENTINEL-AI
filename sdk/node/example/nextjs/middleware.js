@@ -17,6 +17,8 @@ const client = new SentinelClient({
   baseUrl: process.env.SENTINEL_BASE_URL ?? 'http://127.0.0.1:5000',
   apiKey: process.env.SENTINEL_API_KEY ?? '',
   timeoutMs: 800,
+  // A Sentinel outage must not silently allow traffic past the guard.
+  failureMode: 'closed',
 });
 
 const guard = createGuard({ client });
@@ -25,6 +27,7 @@ export async function middleware(request) {
   const decision = await guard({
     path: request.nextUrl.pathname,
     method: request.method,
+    ip: request.ip || undefined,
     headers: {
       'User-Agent': request.headers.get('user-agent') ?? '',
       Accept: request.headers.get('accept') ?? '',

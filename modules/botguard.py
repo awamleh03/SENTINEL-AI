@@ -13,6 +13,7 @@ from flask import Blueprint, request, jsonify, current_app
 from modules.database import Site, ApiKey, record_security_event, save_alert_record
 from modules.auth import load_optional_user
 from modules.events import get_client_ip
+from modules.request_limit import enforce
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -305,6 +306,9 @@ def evaluate_endpoint():
     user's header values via `headers` in the body; these override the headers
     of this request. The client IP is resolved via the trusted-proxy config.
     """
+    blocked = enforce('ingest', 120, 60, get_client_ip() or 'unknown')
+    if blocked:
+        return blocked
     data = request.get_json(silent=True) or {}
     path = (data.get('path') or '').strip() or None
     method = (data.get('method') or 'GET').strip().upper()

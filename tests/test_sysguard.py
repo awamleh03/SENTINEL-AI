@@ -7,7 +7,7 @@ from collections import deque
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from backend.app import create_app
-from modules.database import db
+from modules.database import db, User
 from modules.sysguard import (
     _detect_anomaly,
     get_system_status
@@ -100,14 +100,26 @@ class SysGuardFlaskTests(unittest.TestCase):
         cls.client = cls.app.test_client()
         with cls.app.app_context():
             db.create_all()
+            reg = cls.client.post('/api/auth/register', json={
+                'username': 'sysadmin', 'email': 'sys@example.com', 'password': 'Password123'
+            })
+            assert reg.status_code == 201, reg.get_json()
+            admin = User.query.filter_by(username='sysadmin').first()
+            admin.is_admin = True
+            db.session.commit()
+            cls.headers = {'Authorization': 'Bearer ' + reg.get_json()['token']}
 
     @classmethod
     def tearDownClass(cls):
         with cls.app.app_context():
             db.drop_all()
 
-    def test_status_endpoint_returns_200(self):
+    def test_status_requires_admin(self):
         resp = self.client.get('/api/sysguard/status')
+        self.assertEqual(resp.status_code, 401)
+
+    def test_status_endpoint_returns_200(self):
+        resp = self.client.get('/api/sysguard/status', headers=self.headers)
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()
         self.assertIn('available', data)
@@ -115,8 +127,8 @@ class SysGuardFlaskTests(unittest.TestCase):
 
     def test_history_endpoint_returns_counts(self):
         # prime history
-        self.client.get('/api/sysguard/status')
-        resp = self.client.get('/api/sysguard/history')
+        self.client.get('/api/sysguard/status', headers=self.headers)
+        resp = self.client.get('/api/sysguard/history', headers=self.headers)
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()
         for key in ('cpu', 'memory', 'disk', 'network_KBps', 'timestamps'):
@@ -126,7 +138,7 @@ class SysGuardFlaskTests(unittest.TestCase):
         self.assertGreaterEqual(data['count'], 0)
 
     def test_processes_endpoint(self):
-        resp = self.client.get('/api/sysguard/processes?limit=5')
+        resp = self.client.get('/api/sysguard/processes?limit=5', headers=self.headers)
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()
         self.assertIn('total', data)

@@ -10,7 +10,11 @@ from collections import Counter
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from flask import Blueprint, request, jsonify, current_app
+from modules.auth import token_required
 from modules.database import save_scan_record, save_alert_record
+from modules.request_limit import enforce
+
+_MAX_BODY = 200_000
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -236,7 +240,7 @@ def classify_email_ai(sender=None, subject=None, body=None):
         "risk_score (0-100), reasoning."
     )
 
-    user_content = f"Sender: {sender}\nSubject: {subject}\nBody: {body}"
+    user_content = f"Sender: {str(sender or '')[:200]}\nSubject: {str(subject or '')[:300]}\nBody: {str(body or '')[:8000]}"
 
     payload = {
         "model": model,
@@ -388,7 +392,11 @@ def classify_email(sender=None, subject=None, body=None, content_type='text/plai
 
 
 @mailguard_bp.route('/classify', methods=['POST'])
+@token_required
 def classify():
+    blocked = enforce('mailguard', 30, 60, str(request.current_user.id))
+    if blocked:
+        return blocked
     try:
         data = request.get_json(silent=True)
         if not data:
@@ -399,6 +407,10 @@ def classify():
         body = data.get('body', data.get('content', data.get('text', '')))
         content_type = data.get('content_type', 'text/plain')
 
+        if not isinstance(body, str):
+            body = '' if body is None else str(body)
+        if len(body) > _MAX_BODY or len(str(subject)) > 1000:
+            return jsonify({'error': 'Email content is too large'}), 413
         if not body and not subject:
             return jsonify({'error': 'At least "body" or "subject" must be provided'}), 400
 
@@ -432,12 +444,16 @@ def classify():
         logger.info(f"MailGuard classification: {result['classification']} (risk={result['risk_score']})")
         return jsonify(result), 200
     except Exception as e:
-        logger.error(f"MailGuard classify error: {str(e)}")
-        return jsonify({'error': f'Classification failed: {str(e)[:200]}'}), 500
+        logger.exception('MailGuard classify error')
+        return jsonify({'error': 'Classification failed'}), 500
 
 
 @mailguard_bp.route('/batch', methods=['POST'])
+@token_required
 def classify_batch():
+    blocked = enforce('mailguard', 10, 60, str(request.current_user.id))
+    if blocked:
+        return blocked
     try:
         data = request.get_json(silent=True)
         if not data or 'emails' not in data or not isinstance(data['emails'], list):
@@ -448,16 +464,22 @@ def classify_batch():
         results = []
         for idx, email in enumerate(data['emails']):
             try:
+                body = email.get('body', email.get('content', email.get('text', '')))
+                if not isinstance(body, str):
+                    body = '' if body is None else str(body)
+                if len(body) > _MAX_BODY:
+                    results.append({'email_index': idx, 'error': 'Email content is too large'})
+                    continue
                 r = classify_email(
                     sender=email.get('sender', email.get('from', '')),
                     subject=email.get('subject', ''),
-                    body=email.get('body', email.get('content', email.get('text', ''))),
+                    body=body,
                     content_type=email.get('content_type', 'text/plain')
                 )
                 r['email_index'] = idx
                 results.append(r)
             except Exception as inner_e:
-                results.append({'email_index': idx, 'error': str(inner_e)[:200]})
+                results.append({'email_index': idx, 'error': 'Classification failed'})
 
         summary = Counter(r.get('classification', 'Error') for r in results)
         logger.info(f"MailGuard batch: {len(results)} emails processed. Summary: {dict(summary)}")
@@ -467,5 +489,5 @@ def classify_batch():
             'results': results
         }), 200
     except Exception as e:
-        logger.error(f"MailGuard batch error: {str(e)}")
-        return jsonify({'error': f'Batch classification failed: {str(e)[:200]}'}), 500
+        logger.exception('MailGuard batch error')
+        return jsonify({'error': 'Batch classification failed'}), 500

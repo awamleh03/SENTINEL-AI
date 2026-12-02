@@ -1,0 +1,14 @@
+.git
+.env
+**/.env
+*.db
+uploads
+logs
+venv
+__pycache__
+**/__pycache__
+node_modules
+.next
+.pytest_cache
+*.pyc
+sentinel-ai-onprem.tar

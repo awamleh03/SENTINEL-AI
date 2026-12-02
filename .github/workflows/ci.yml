@@ -36,7 +36,7 @@ jobs:
             "PyJWT>=2.9" \
             "bcrypt>=4.2" \
             "python-dotenv>=1.0" \
-            "requests>=2.31" \
+            "requests>=2.32.4" \
             "psutil>=5.9.8" \
             "pypdf>=4.0" \
             "pytest>=8.3"

@@ -135,6 +135,15 @@ class PasswordResetTests(unittest.TestCase):
             'username': 'erin', 'password': 'NewPassword1'})
         self.assertEqual(new.status_code, 200)
 
+    def test_reset_revokes_existing_session(self):
+        old_token = self.client.post('/api/auth/login', json={
+            'username': 'erin', 'password': 'Password123'
+        }).get_json()['token']
+        self._seed_token(raw='revoke-session-token')
+        self.assertEqual(self._reset('revoke-session-token', 'NewPassword1').status_code, 200)
+        me = self.client.get('/api/auth/me', headers={'Authorization': f'Bearer {old_token}'})
+        self.assertEqual(me.status_code, 401)
+
     def test_token_is_single_use(self):
         raw = 'one-shot-token'
         self._seed_token(raw=raw)

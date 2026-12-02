@@ -127,6 +127,11 @@ class DocGuardFlaskTests(unittest.TestCase):
         cls.client = cls.app.test_client()
         with cls.app.app_context():
             db.create_all()
+            reg = cls.client.post('/api/auth/register', json={
+                'username': 'docuser', 'email': 'doc@example.com', 'password': 'Password123'
+            })
+            assert reg.status_code == 201, reg.get_json()
+            cls.headers = {'Authorization': 'Bearer ' + reg.get_json()['token']}
 
     @classmethod
     def tearDownClass(cls):
@@ -134,7 +139,7 @@ class DocGuardFlaskTests(unittest.TestCase):
             db.drop_all()
 
     def test_scan_text_endpoint(self):
-        resp = self.client.post('/api/docguard/scan', json={
+        resp = self.client.post('/api/docguard/scan', headers=self.headers, json={
             'text': 'This is a clean text with no issues.',
             'filename': 'test.txt'
         })
@@ -145,11 +150,11 @@ class DocGuardFlaskTests(unittest.TestCase):
         self.assertIn('issues', data)
 
     def test_scan_text_missing(self):
-        resp = self.client.post('/api/docguard/scan', json={})
+        resp = self.client.post('/api/docguard/scan', headers=self.headers, json={})
         self.assertEqual(resp.status_code, 400)
 
     def test_scan_text_known_phish(self):
-        resp = self.client.post('/api/docguard/scan', json={
+        resp = self.client.post('/api/docguard/scan', headers=self.headers, json={
             'text': (
                 'URGENT: Click http://paypal-login.xyz to verify your account now! '
                 'Enter password and credit card 4532015112830366 to avoid account closure.'
@@ -165,14 +170,14 @@ class DocGuardFlaskTests(unittest.TestCase):
         data = {
             'file': (BytesIO(b'hello world, clean document.'), 'hello.txt')
         }
-        resp = self.client.post('/api/docguard/scan', data=data, content_type='multipart/form-data')
+        resp = self.client.post('/api/docguard/scan', headers=self.headers, data=data, content_type='multipart/form-data')
         self.assertEqual(resp.status_code, 200)
         j = resp.get_json()
         self.assertIn('risk_score', j)
 
     def test_scan_unsupported_file_rejected(self):
         data = {'file': (BytesIO(b'xxx'), 'picture.png')}
-        resp = self.client.post('/api/docguard/scan', data=data, content_type='multipart/form-data')
+        resp = self.client.post('/api/docguard/scan', headers=self.headers, data=data, content_type='multipart/form-data')
         self.assertEqual(resp.status_code, 400)
 
     def test_analyze_text_endpoint_get_not_allowed(self):

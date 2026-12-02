@@ -14,8 +14,8 @@
  *   { ok: false, error: { code, message, status }, result: <fallback verdict> }
  *
  * When the service cannot be reached the client applies `failureMode`:
- *   'open'   (default) -> result.decision 'allow'  + result.unavailable true
- *   'closed'           -> result.decision 'block'  + result.unavailable true
+ *   'closed' (default) -> result.decision 'block'  + result.unavailable true
+ *   'open'             -> result.decision 'allow'  + result.unavailable true
  *   'throw'            -> the SentinelError is re-thrown to the caller
  */
 
@@ -68,7 +68,7 @@ export class SentinelClient {
       baseUrl,
       apiKey,
       timeoutMs = 1000,
-      failureMode = 'open',
+      failureMode = 'closed',
       logger = null,
       fetchImpl = null,
     } = options;
@@ -152,6 +152,8 @@ export class SentinelClient {
         result: {
           decision: failedOpen ? 'allow' : 'block',
           action_taken: failedOpen ? 'allowed' : 'blocked',
+          // Rate-limit enforcement reads `allowed`, not `action_taken`.
+          allowed: failedOpen,
           reason: 'sentinel_unavailable',
           unavailable: true,
         },

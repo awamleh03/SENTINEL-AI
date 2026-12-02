@@ -10,6 +10,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')
 
 from flask import Blueprint, request, jsonify, current_app
 
+from modules.auth import admin_required
+
 try:
     import psutil
 except ImportError:
@@ -116,7 +118,7 @@ def get_system_status(history_window=20):
         _HISTORY['cpu'].append(cpu_percent)
     except Exception as e:
         logger.error(f"SysGuard CPU read error: {str(e)}")
-        result['cpu'] = {'error': str(e)[:200]}
+        result['cpu'] = {'error': 'unavailable'}
 
     try:
         mem = psutil.virtual_memory()
@@ -153,7 +155,7 @@ def get_system_status(history_window=20):
         _HISTORY['memory'].append(mem_percent)
     except Exception as e:
         logger.error(f"SysGuard memory error: {str(e)}")
-        result['memory'] = {'error': str(e)[:200]}
+        result['memory'] = {'error': 'unavailable'}
 
     try:
         disk_parts = psutil.disk_partitions(all=False)
@@ -192,7 +194,7 @@ def get_system_status(history_window=20):
         _HISTORY['disk'].append(overall_percent)
     except Exception as e:
         logger.error(f"SysGuard disk error: {str(e)}")
-        result['disk'] = {'error': str(e)[:200]}
+        result['disk'] = {'error': 'unavailable'}
 
     try:
         current_net = _get_network_bytes()
@@ -226,9 +228,7 @@ def get_system_status(history_window=20):
         try:
             if_addrs = psutil.net_if_addrs()
             result['network']['interfaces'] = {
-                ifname: [{'family': str(addr.family),
-                          'address': addr.address,
-                          'netmask': addr.netmask} for addr in addrs]
+                ifname: [{'family': str(addr.family)} for addr in addrs]
                 for ifname, addrs in if_addrs.items()
             }
         except Exception:
@@ -248,7 +248,7 @@ def get_system_status(history_window=20):
         _HISTORY['network_io'].append(delta_KBps)
     except Exception as e:
         logger.error(f"SysGuard network error: {str(e)}")
-        result['network'] = {'error': str(e)[:200]}
+        result['network'] = {'error': 'unavailable'}
 
     try:
         boot = psutil.boot_time()
@@ -270,7 +270,6 @@ def get_system_status(history_window=20):
                 top.append({
                     'pid': proc.info['pid'],
                     'name': proc.info['name'],
-                    'user': proc.info.get('username'),
                     'cpu_percent': round(proc.info.get('cpu_percent') or 0, 2),
                     'memory_percent': round(proc.info.get('memory_percent') or 0, 2)
                 })
@@ -298,6 +297,7 @@ def get_system_status(history_window=20):
 
 
 @sysguard_bp.route('/status', methods=['GET'])
+@admin_required
 def status():
     try:
         result = get_system_status()
@@ -325,11 +325,12 @@ def status():
                 )
         return jsonify(result), 200
     except Exception as e:
-        logger.error(f"SysGuard status endpoint error: {str(e)}")
-        return jsonify({'error': f'System status failed: {str(e)[:200]}'}), 500
+        logger.exception('SysGuard status endpoint error')
+        return jsonify({'error': 'System status failed'}), 500
 
 
 @sysguard_bp.route('/history', methods=['GET'])
+@admin_required
 def history():
     try:
         limit = min(int(request.args.get('limit', 30)), 60)
@@ -343,11 +344,12 @@ def history():
         }
         return jsonify(data), 200
     except Exception as e:
-        logger.error(f"SysGuard history error: {str(e)}")
-        return jsonify({'error': str(e)[:200]}), 500
+        logger.exception('SysGuard history error')
+        return jsonify({'error': 'System history failed'}), 500
 
 
 @sysguard_bp.route('/processes', methods=['GET'])
+@admin_required
 def processes():
     try:
         if not psutil:
@@ -363,7 +365,6 @@ def processes():
                 procs.append({
                     'pid': info['pid'],
                     'name': info['name'],
-                    'user': info.get('username'),
                     'cpu_percent': round(info.get('cpu_percent') or 0, 2),
                     'memory_percent': round(info.get('memory_percent') or 0, 2),
                     'rss_mb': round((mem_info.rss / (1024 * 1024)), 2) if mem_info and hasattr(mem_info, 'rss') else None,
@@ -379,5 +380,5 @@ def processes():
             procs.sort(key=lambda x: x['cpu_percent'], reverse=True)
         return jsonify({'total': len(procs), 'processes': procs[:limit]}), 200
     except Exception as e:
-        logger.error(f"SysGuard processes error: {str(e)}")
-        return jsonify({'error': str(e)[:200]}), 500
+        logger.exception('SysGuard processes error')
+        return jsonify({'error': 'Process list failed'}), 500

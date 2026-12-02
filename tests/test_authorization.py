@@ -233,7 +233,8 @@ class AuthorizationTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn('users', resp.get_json())
 
-        resp = self.client.post('/api/events/purge', json={'retention_days': 30},
+        resp = self.client.post('/api/events/purge',
+                                json={'retention_days': 30, 'confirm': True},
                                 headers=_auth(self.token_admin))
         self.assertEqual(resp.status_code, 200)
 

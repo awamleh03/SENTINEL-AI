@@ -177,20 +177,22 @@ def get_event(event_id):
     return jsonify({'event': event.to_dict()}), 200
 
 
-def purge_old_events(app, retention_days=None):
+def purge_old_events(app, retention_days=None, user_id=None):
     """Delete events older than the retention window. Returns count deleted.
 
     This is intentionally explicit-only: it is never scheduled automatically.
     `retention_days` falls back to the `EVENT_RETENTION_DAYS` config value.
+    When `user_id` is set, only that account's events are removed.
     """
     if retention_days is None:
         retention_days = app.config.get('EVENT_RETENTION_DAYS', 90)
     cutoff = datetime.datetime.utcnow() - datetime.timedelta(days=retention_days)
     try:
         with app.app_context():
-            deleted = SecurityEvent.query.filter(SecurityEvent.created_at < cutoff).delete(
-                synchronize_session=False
-            )
+            query = SecurityEvent.query.filter(SecurityEvent.created_at < cutoff)
+            if user_id is not None:
+                query = query.filter(SecurityEvent.user_id == user_id)
+            deleted = query.delete(synchronize_session=False)
             db.session.commit()
             logger.info(f"Purged {deleted} security events older than {retention_days} days")
             return deleted
@@ -200,21 +202,32 @@ def purge_old_events(app, retention_days=None):
         return None
 
 
+MIN_RETENTION_DAYS = 7
+
+
 @events_bp.route('/events/purge', methods=['POST'])
 @admin_required
 def purge_events():
-    """Explicitly purge events older than the retention window (admin only)."""
-    data = request.get_json(silent=True) or {}
-    days = data.get('retention_days')
-    if days is not None:
-        try:
-            days = int(days)
-            if days < 1:
-                return jsonify({'error': 'retention_days must be a positive integer'}), 400
-        except (TypeError, ValueError):
-            return jsonify({'error': 'retention_days must be an integer'}), 400
+    """Explicitly purge events older than the retention window (admin only).
 
-    deleted = purge_old_events(current_app._get_current_object(), days)
+    Deletes the calling admin's own events unless ``all_accounts`` is true.
+    ``confirm`` must be true, and retention cannot be shorter than 7 days.
+    """
+    data = request.get_json(silent=True) or {}
+    if data.get('confirm') is not True:
+        return jsonify({'error': 'confirm must be true'}), 400
+    days = data.get('retention_days')
+    if days is None:
+        days = current_app.config.get('EVENT_RETENTION_DAYS', 90)
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        return jsonify({'error': 'retention_days must be an integer'}), 400
+    if days < MIN_RETENTION_DAYS:
+        return jsonify({'error': f'retention_days must be at least {MIN_RETENTION_DAYS}'}), 400
+
+    only_user = None if data.get('all_accounts') is True else request.current_user.id
+    deleted = purge_old_events(current_app._get_current_object(), days, user_id=only_user)
     if deleted is None:
         return jsonify({'error': 'Failed to purge events'}), 500
 

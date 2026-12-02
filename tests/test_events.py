@@ -163,7 +163,8 @@ class SecurityEventTests(unittest.TestCase):
             user.is_admin = True
             db.session.commit()
         try:
-            resp = self.client.post('/api/events/purge', json={'retention_days': 3650},
+            resp = self.client.post('/api/events/purge',
+                                    json={'retention_days': 3650, 'confirm': True},
                                     headers=_auth(self.token_a))
             self.assertEqual(resp.status_code, 200)
             self.assertIn('deleted', resp.get_json())

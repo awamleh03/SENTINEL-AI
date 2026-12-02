@@ -13,6 +13,7 @@ from modules.database import (
 )
 from modules.auth import token_required, load_optional_user
 from modules.events import get_client_ip
+from modules.request_limit import enforce
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -440,6 +441,9 @@ def evaluate_endpoint():
     matched rule is recorded as a security event, so unmatched requests do not
     flood the event log.
     """
+    blocked = enforce('ingest', 120, 60, get_client_ip() or 'unknown')
+    if blocked:
+        return blocked
     data = request.get_json(silent=True) or {}
     path = (data.get('path') or '').strip()
     if not path:

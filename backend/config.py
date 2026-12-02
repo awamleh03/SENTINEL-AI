@@ -1,10 +1,23 @@
 import os
+import secrets
 from datetime import timedelta
+
+def _secret(name: str) -> str:
+    """Environment secret, or a per-process random value.
+
+    The random fallback is for local development only. ProductionConfig refuses
+    to boot unless the environment supplies a stable secret.
+    """
+    value = os.environ.get(name)
+    if value and len(value) >= 32:
+        return value
+    return secrets.token_urlsafe(32)
+
 
 class Config:
     BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    SECRET_KEY = os.environ.get('SECRET_KEY') or 'sentinel-ai-dev-secret-key-change-in-production-2024'
-    JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY') or 'sentinel-ai-jwt-secret-change-in-production'
+    SECRET_KEY = _secret('SECRET_KEY')
+    JWT_SECRET_KEY = _secret('JWT_SECRET_KEY')
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)
     
     # AI API Keys configuration
@@ -65,6 +78,16 @@ class Config:
     # always stored hashed; the raw token is only ever sent to the user.
     PASSWORD_RESET_TOKEN_TTL_MINUTES = int(os.environ.get('PASSWORD_RESET_TOKEN_TTL_MINUTES', 30))
 
+    # Sentinel's own API limits (login, registration, scans, ingestion).
+    # Distinct from the per-site limits customers configure.
+    API_RATE_LIMIT_ENABLED = True
+    NOTIFY_MAX_SENDS_PER_HOUR = int(os.environ.get('NOTIFY_MAX_SENDS_PER_HOUR', 20))
+    CORS_ORIGINS = [
+        o.strip() for o in os.environ.get(
+            'CORS_ORIGINS', 'http://127.0.0.1:5000,http://localhost:5000'
+        ).split(',') if o.strip()
+    ]
+
     # Connection string is driven entirely by the DATABASE_URL environment
     # variable. No credentials are hardcoded in source. When DATABASE_URL is
     # absent we fall back to a local SQLite file for development.
@@ -83,7 +106,7 @@ class Config:
     }
     CORS_HEADERS = 'Content-Type'
     UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')
-    MAX_CONTENT_LENGTH = 50 * 1024 * 1024
+    MAX_CONTENT_LENGTH = 8 * 1024 * 1024
     ALLOWED_EXTENSIONS = {'pdf', 'txt', 'log', 'py', 'js', 'html', 'csv', 'json'}
     LOG_DIR = os.path.join(BASE_DIR, 'logs')
     SYSGUARD_HISTORY_SIZE = 60
@@ -106,11 +129,15 @@ class Config:
 class ProductionConfig(Config):
     DEBUG = False
     TESTING = False
+    # None unless the environment provided a long enough value. create_app
+    # refuses to start production with a missing or short secret.
+    SECRET_KEY = os.environ.get('SECRET_KEY') if os.environ.get('SECRET_KEY') and len(os.environ.get('SECRET_KEY')) >= 32 else None
+    JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY') if os.environ.get('JWT_SECRET_KEY') and len(os.environ.get('JWT_SECRET_KEY')) >= 32 else None
 
 class DevelopmentConfig(Config):
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = 'sqlite:///sentinel_dev.db'
- 
+
 
 class TestingConfig(Config):
     DEBUG = True
@@ -120,6 +147,7 @@ class TestingConfig(Config):
     SERVER_NAME = 'localhost'
     # Never invoke real notification transports during tests.
     NOTIFY_DRY_RUN = True
+    API_RATE_LIMIT_ENABLED = False
 
 config_by_name = {
     'dev': DevelopmentConfig,

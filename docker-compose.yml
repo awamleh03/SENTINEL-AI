@@ -9,7 +9,10 @@ services:
       - "8000:8000"
     environment:
       - ENVIRONMENT=on-premise
-      - DATABASE_URL=sqlite:///./sentinel.db
+      - FLASK_ENV=prod
+      - SECRET_KEY=${SECRET_KEY}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - DATABASE_URL=sqlite:////app/data/sentinel.db
     volumes:
       - sentinel_data:/app/data
     networks:

@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import logging
 import datetime
@@ -24,7 +25,13 @@ except ImportError:
     YOLO = None
     YOLO_AVAILABLE = False
 
+from modules.auth import token_required
 from modules.database import save_scan_record, save_alert_record
+from modules.request_limit import enforce
+
+_MAX_IMAGE_BYTES = 5 * 1024 * 1024
+_MAX_PIXELS = 8_000_000
+_MAX_CAMERAS = 32
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -85,8 +92,8 @@ def _decode_image_from_request():
                 b64 = b64.split(',')[-1] if ',' in b64 else b64
                 try:
                     raw = base64.b64decode(b64, validate=False)
-                except Exception as e:
-                    return None, f'Invalid base64: {str(e)[:100]}'
+                except Exception:
+                    return None, 'Invalid base64 image'
             else:
                 return None, '"frame"/"image"/"base64" must be a string'
         else:
@@ -97,21 +104,28 @@ def _decode_image_from_request():
 
     if not raw or len(raw) < 32:
         return None, 'Empty or too-small image payload'
+    if len(raw) > _MAX_IMAGE_BYTES:
+        return None, 'Image exceeds the 5MB limit'
 
     try:
         arr = np.frombuffer(raw, dtype=np.uint8)
         img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if img is None or img.size == 0:
             return None, 'Failed to decode image'
+        height, width = img.shape[:2]
+        if height * width > _MAX_PIXELS:
+            return None, 'Image dimensions are too large'
         return img, None
-    except Exception as e:
-        return None, f'Image decode error: {str(e)[:200]}'
+    except Exception:
+        return None, 'Image decode error'
 
 
 def _detect_motion(current_frame, camera_id='default', sensitivity=25, min_area=500, history_weight=0.7):
     if not OPENCV_AVAILABLE or np is None:
         return False, 0, 0, [], 0.0
 
+    if camera_id not in _PREV_FRAME and len(_PREV_FRAME) >= _MAX_CAMERAS:
+        _PREV_FRAME.pop(next(iter(_PREV_FRAME)), None)
     prev = _PREV_FRAME.get(camera_id)
     h, w = current_frame.shape[:2]
 
@@ -245,11 +259,21 @@ def _classify_scene(frame_shape, motion_score, yolo_detections):
     }
 
 
+def _safe_camera_id(raw):
+    cleaned = re.sub(r'[^A-Za-z0-9_-]', '', str(raw or 'default'))[:64]
+    return cleaned or 'default'
+
+
 @camguard_bp.route('/analyze', methods=['POST'])
+@token_required
 def analyze():
+    blocked = enforce('camguard', 20, 60, str(request.current_user.id))
+    if blocked:
+        return blocked
     try:
         camera_id = request.form.get('camera_id', 'default') if request.files else \
             (request.get_json(silent=True) or {}).get('camera_id', 'default')
+        camera_id = _safe_camera_id(camera_id)
         sensitivity = int((request.form.get('sensitivity') if request.files else
                           (request.get_json(silent=True) or {}).get('sensitivity')) or 25)
         min_area = int((request.form.get('min_area') if request.files else
@@ -350,11 +374,12 @@ def analyze():
 
         return jsonify(result), 200
     except Exception as e:
-        logger.error('CamGuard analyze error: %s', e)
-        return jsonify({'error': f'Analysis failed: {str(e)[:200]}'}), 500
+        logger.exception('CamGuard analyze error')
+        return jsonify({'error': 'Analysis failed'}), 500
 
 
 @camguard_bp.route('/health', methods=['GET'])
+@token_required
 def health():
     try_load = str(request.args.get('load', '0')).lower() in ('1', 'true', 'yes')
     if try_load and _YOLO_MODEL_INSTANCE is None and YOLO_AVAILABLE:
@@ -364,16 +389,14 @@ def health():
         'opencv_available': OPENCV_AVAILABLE,
         'yolo_available': YOLO_AVAILABLE,
         'yolo_model_loaded': _YOLO_MODEL_INSTANCE is not None,
-        'yolo_load_error': _YOLO_LOAD_ERROR,
-        'status_message': (
-            'YOLO جاهز' if _YOLO_MODEL_INSTANCE
-            else f'YOLO غير محمّل: {_YOLO_LOAD_ERROR or "ملف الموديل غير موجود"}'
-        ),
+        'yolo_load_error': bool(_YOLO_LOAD_ERROR),
+        'status_message': 'YOLO ready' if _YOLO_MODEL_INSTANCE else 'YOLO is not loaded',
         'cached_frames': list(_PREV_FRAME.keys())
     }), 200
 
 
 @camguard_bp.route('/reset', methods=['POST'])
+@token_required
 def reset():
     global _PREV_FRAME
     _PREV_FRAME = {}

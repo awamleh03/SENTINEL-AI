@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from modules.database import db, Site, ApiKey, Scan, Alert, record_security_event
 from modules.auth import token_required
 from modules.events import get_client_ip
+from modules.request_limit import enforce
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -281,6 +282,9 @@ def apikey_info():
     belongs to. The plaintext key is never echoed back. Each validation is
     recorded as a security event (attributable to the key's account/site).
     """
+    blocked = enforce('apikey-info', 30, 60, get_client_ip() or 'unknown')
+    if blocked:
+        return blocked
     raw_key = request.headers.get('X-API-Key')
     ip = get_client_ip()
     if not raw_key:

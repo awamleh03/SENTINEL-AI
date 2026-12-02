@@ -15,6 +15,7 @@ from flask import Blueprint, request, jsonify, current_app
 from sqlalchemy.exc import IntegrityError
 
 from modules.database import db, User, PasswordResetToken, record_security_event
+from modules.request_limit import enforce
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -43,6 +44,7 @@ def generate_token(user, app):
         'username': user.username,
         'email': user.email,
         'is_admin': user.is_admin,
+        'tv': int(user.token_version or 0),
         'exp': datetime.datetime.utcnow() + app.config['JWT_ACCESS_TOKEN_EXPIRES'],
         'iat': datetime.datetime.utcnow()
     }
@@ -55,8 +57,8 @@ def decode_token(token, app):
         return payload, None
     except jwt.ExpiredSignatureError:
         return None, 'Token has expired'
-    except jwt.InvalidTokenError as e:
-        return None, f'Invalid token: {str(e)}'
+    except jwt.InvalidTokenError:
+        return None, 'Invalid token'
 
 
 def token_required(f):
@@ -81,6 +83,8 @@ def token_required(f):
             user = db.session.get(User, payload.get('user_id'))
             if not user or not user.is_active:
                 return jsonify({'error': 'User not found or inactive'}), 401
+            if int(payload.get('tv') or 0) != int(user.token_version or 0):
+                return jsonify({'error': 'Token has been revoked'}), 401
 
         request.current_user = user
         return f(*args, **kwargs)
@@ -115,6 +119,8 @@ def load_optional_user():
     with current_app.app_context():
         user = db.session.get(User, payload.get('user_id'))
         if not user or not user.is_active:
+            return None
+        if int(payload.get('tv') or 0) != int(user.token_version or 0):
             return None
     return user
 
@@ -179,6 +185,9 @@ def validate_user_input(data, require_password=True):
 
 @auth_bp.route('/register', methods=['POST'])
 def register():
+    blocked = enforce('register', 5, 3600, _client_ip_or_none() or 'unknown')
+    if blocked:
+        return blocked
     try:
         data = request.get_json(silent=True)
         errors = validate_user_input(data, require_password=True)
@@ -193,8 +202,7 @@ def register():
             (User.username == username) | (User.email == email)
         ).first()
         if existing:
-            field = 'username' if existing.username == username else 'email'
-            return jsonify({'error': f'{field.capitalize()} already exists'}), 409
+            return jsonify({'error': 'Could not create account'}), 409
 
         user = User(
             username=username,
@@ -220,7 +228,7 @@ def register():
     except IntegrityError as e:
         logger.error(f"Integrity error on register: {str(e)}")
         db.session.rollback()
-        return jsonify({'error': 'Username or email already exists'}), 409
+        return jsonify({'error': 'Could not create account'}), 409
     except Exception as e:
         logger.error(f"Registration error: {str(e)}")
         db.session.rollback()
@@ -229,6 +237,9 @@ def register():
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
+    blocked = enforce('login', 10, 300, _client_ip_or_none() or 'unknown')
+    if blocked:
+        return blocked
     try:
         data = request.get_json(silent=True)
         if not data:
@@ -245,7 +256,7 @@ def login():
         ).first()
 
         if not user or not verify_password(password, user.password_hash):
-            logger.warning(f"Failed login attempt for identifier: {identifier}")
+            logger.warning('Failed login attempt')
             return jsonify({'error': 'Invalid credentials'}), 401
 
         if not user.is_active:
@@ -297,10 +308,12 @@ def change_password():
         if not verify_password(current_pass, user.password_hash):
             return jsonify({'error': 'Current password is incorrect'}), 401
 
-        if len(new_pass) < 8:
-            return jsonify({'error': 'New password must be at least 8 characters'}), 400
+        errors = validate_password(new_pass)
+        if errors:
+            return jsonify({'error': 'Validation failed', 'details': errors}), 400
 
         user.password_hash = hash_password(new_pass)
+        user.token_version = int(user.token_version or 0) + 1
         db.session.commit()
         logger.info(f"Password changed for user: {user.username}")
         return jsonify({'message': 'Password changed successfully'}), 200
@@ -344,6 +357,9 @@ def _send_reset_email(app, user, raw_token, ttl_minutes):
 
 @auth_bp.route('/forgot-password', methods=['POST'])
 def forgot_password():
+    blocked = enforce('forgot-password', 5, 3600, _client_ip_or_none() or 'unknown')
+    if blocked:
+        return blocked
     """Start a password reset.
 
     Always returns the same generic 200 response, whether or not the email is
@@ -393,6 +409,9 @@ def forgot_password():
 
 @auth_bp.route('/reset-password', methods=['POST'])
 def reset_password():
+    blocked = enforce('reset-password', 10, 3600, _client_ip_or_none() or 'unknown')
+    if blocked:
+        return blocked
     """Complete a password reset with a valid, unused, unexpired token."""
     try:
         data = request.get_json(silent=True) or {}
@@ -415,6 +434,7 @@ def reset_password():
             return jsonify({'error': 'Invalid or expired token'}), 400
 
         user.password_hash = hash_password(new_password)
+        user.token_version = int(user.token_version or 0) + 1
         record.used_at = datetime.datetime.utcnow()
         db.session.commit()
         logger.info(f"Password reset completed for user: {user.username}")

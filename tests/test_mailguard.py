@@ -128,6 +128,11 @@ class MailGuardFlaskTests(unittest.TestCase):
         cls.client = cls.app.test_client()
         with cls.app.app_context():
             db.create_all()
+            reg = cls.client.post('/api/auth/register', json={
+                'username': 'mailuser', 'email': 'mail@example.com', 'password': 'Password123'
+            })
+            assert reg.status_code == 201, reg.get_json()
+            cls.headers = {'Authorization': 'Bearer ' + reg.get_json()['token']}
 
     @classmethod
     def tearDownClass(cls):
@@ -135,11 +140,11 @@ class MailGuardFlaskTests(unittest.TestCase):
             db.drop_all()
 
     def test_classify_endpoint_requires_body_or_subject(self):
-        resp = self.client.post('/api/mailguard/classify', json={})
+        resp = self.client.post('/api/mailguard/classify', headers=self.headers, json={})
         self.assertEqual(resp.status_code, 400)
 
     def test_classify_endpoint_success(self):
-        resp = self.client.post('/api/mailguard/classify', json={
+        resp = self.client.post('/api/mailguard/classify', headers=self.headers, json={
             'sender': 'team@company.com',
             'subject': 'Weekly status update',
             'body': 'Hi team, here is our weekly update report. Meeting scheduled for Tuesday. Regards.'
@@ -151,7 +156,7 @@ class MailGuardFlaskTests(unittest.TestCase):
         self.assertIn('scan_id', data)
 
     def test_classify_endpoint_known_phish(self):
-        resp = self.client.post('/api/mailguard/classify', json={
+        resp = self.client.post('/api/mailguard/classify', headers=self.headers, json={
             'sender': 'noreply@bank-security-alert.xyz',
             'subject': 'Immediate action required: account suspended',
             'body': (
@@ -167,7 +172,7 @@ class MailGuardFlaskTests(unittest.TestCase):
             {'sender': 'clean@example.com', 'subject': 'hi', 'body': 'Hello, how are you?'},
             {'sender': 'spam@lotto.xyz', 'subject': 'WIN', 'body': 'Free money free prize win today!!!'}
         ]
-        resp = self.client.post('/api/mailguard/batch', json={'emails': emails})
+        resp = self.client.post('/api/mailguard/batch', headers=self.headers, json={'emails': emails})
         self.assertEqual(resp.status_code, 200)
         data = resp.get_json()
         self.assertEqual(data['total'], 2)
@@ -176,7 +181,7 @@ class MailGuardFlaskTests(unittest.TestCase):
 
     def test_batch_endpoint_more_than_100_rejected(self):
         emails = [{'body': str(i)} for i in range(101)]
-        resp = self.client.post('/api/mailguard/batch', json={'emails': emails})
+        resp = self.client.post('/api/mailguard/batch', headers=self.headers, json={'emails': emails})
         self.assertEqual(resp.status_code, 400)
 
 

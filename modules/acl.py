@@ -14,6 +14,7 @@ from modules.database import (
 )
 from modules.auth import token_required, load_optional_user
 from modules.events import get_client_ip
+from modules.request_limit import enforce
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -426,8 +427,13 @@ def check_endpoint():
     blindly-trusted header. A matching block rule is recorded as a security
     event; allow/neutral results are not (to avoid log flooding).
     """
+    blocked = enforce('ingest', 120, 60, get_client_ip() or 'unknown')
+    if blocked:
+        return blocked
     data = request.get_json(silent=True) or {}
     path = (data.get('path') or '').strip() or None
+    # The site middleware reports the visitor IP. It is only accepted from a
+    # caller who already holds that site's API key or a dashboard token.
     ip = (data.get('ip') or '').strip() or get_client_ip()
 
     api_key = _resolve_api_key(request.headers.get('X-API-Key'))

@@ -19,7 +19,12 @@ try:
 except ImportError:
     PdfReader = None
 
+from modules.auth import token_required
 from modules.database import db, save_scan_record
+from modules.request_limit import enforce
+
+_MAX_TEXT = 1_000_000
+_MAX_FILE = 5 * 1024 * 1024
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -228,7 +233,11 @@ def analyze_text(text, filename=None):
 
 
 @docguard_bp.route('/scan', methods=['POST'])
+@token_required
 def scan_pdf():
+    blocked = enforce('docguard', 30, 60, str(request.current_user.id))
+    if blocked:
+        return blocked
     file = request.files.get('file')
     user_id = getattr(request, 'current_user', None)
     user_id = user_id.id if user_id else None
@@ -236,24 +245,30 @@ def scan_pdf():
         raw_json = request.get_json(silent=True)
         if raw_json and 'text' in raw_json:
             text = raw_json.get('text', '')
-            filename = raw_json.get('filename', 'raw_text')
+            if not isinstance(text, str) or len(text) > _MAX_TEXT:
+                return jsonify({'error': 'Text exceeds the 1MB limit'}), 413
+            filename = str(raw_json.get('filename', 'raw_text'))[:200]
         else:
             return jsonify({'error': 'No file uploaded. Send a PDF file as form-data with key "file" or provide raw JSON with "text" field'}), 400
         text_extraction_errors = []
     else:
-        filename = file.filename
+        filename = file.filename or 'upload'
         allowed = {'pdf', 'txt'}
         ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
         if ext not in allowed:
-            return jsonify({'error': f'Unsupported file type. Allowed: PDF, TXT'}), 400
+            return jsonify({'error': 'Unsupported file type. Allowed: PDF, TXT'}), 400
+        raw = file.read(_MAX_FILE + 1)
+        if len(raw) > _MAX_FILE:
+            return jsonify({'error': 'File exceeds the 5MB limit'}), 413
         if ext == 'pdf':
-            text, text_extraction_errors = extract_text_from_pdf(file_storage=file)
+            if not raw.startswith(b'%PDF-'):
+                return jsonify({'error': 'File is not a PDF'}), 400
+            text, text_extraction_errors = extract_text_from_pdf(file_bytes=raw)
         else:
-            try:
-                text = file.read().decode('utf-8', errors='replace')
-                text_extraction_errors = []
-            except Exception as e:
-                return jsonify({'error': f'Failed to read text file: {str(e)[:200]}'}), 400
+            text = raw.decode('utf-8', errors='replace')
+            text_extraction_errors = []
+        if len(text) > _MAX_TEXT:
+            return jsonify({'error': 'Extracted text exceeds the 1MB limit'}), 413
     try:
         result = analyze_text(text, filename=filename)
         if text_extraction_errors:
@@ -270,20 +285,26 @@ def scan_pdf():
         result['scan_id'] = scan_id
         logger.info(f"DocGuard scan completed for {filename}: risk={result['risk_score']}")
         return jsonify(result), 200
-    except Exception as e:
-        logger.error(f"DocGuard scan error: {str(e)}")
-        return jsonify({'error': f'Scan failed: {str(e)[:200]}'}), 500
+    except Exception:
+        logger.exception('DocGuard scan error')
+        return jsonify({'error': 'Scan failed'}), 500
 
 
 @docguard_bp.route('/analyze-text', methods=['POST'])
+@token_required
 def analyze_text_endpoint():
+    blocked = enforce('docguard', 30, 60, str(request.current_user.id))
+    if blocked:
+        return blocked
     data = request.get_json(silent=True)
     if not data or 'text' not in data:
         return jsonify({'error': 'Request body must include "text" field'}), 400
     text = data.get('text', '')
+    if not isinstance(text, str) or len(text) > _MAX_TEXT:
+        return jsonify({'error': 'Text exceeds the 1MB limit'}), 413
     try:
-        result = analyze_text(text, filename=data.get('filename', 'raw_text_input'))
+        result = analyze_text(text, filename=str(data.get('filename', 'raw_text_input'))[:200])
         return jsonify(result), 200
-    except Exception as e:
-        logger.error(f"DocGuard analyze-text error: {str(e)}")
-        return jsonify({'error': f'Analysis failed: {str(e)[:200]}'}), 500
+    except Exception:
+        logger.exception('DocGuard analyze-text error')
+        return jsonify({'error': 'Analysis failed'}), 500

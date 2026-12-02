@@ -52,7 +52,7 @@ if (!decision.allow) {
 | `baseUrl` | — (required) | Origin of your SENTINEL-AI deployment. Trailing slashes are stripped. |
 | `apiKey` | — (required) | Site API key, sent as the `X-API-Key` header. Never logged. |
 | `timeoutMs` | `1000` | Per-request budget. Keep it well below your own request budget. |
-| `failureMode` | `'open'` | Behaviour when the service cannot be reached — see below. |
+| `failureMode` | `'closed'` | Behaviour when the service cannot be reached — see below. |
 | `logger` | `null` | Optional object with a `warn(message)` method, called on degraded checks. |
 | `fetchImpl` | global `fetch` | Override for tests or custom runtimes. |
 
@@ -66,14 +66,13 @@ modes are explicit and never silent:
 
 | `failureMode` | `result.decision` | `result.action_taken` | Envelope |
 | --- | --- | --- | --- |
-| `'open'` (default) | `allow` | `allowed` | `ok: false`, `error.code` set |
-| `'closed'` | `block` | `blocked` | `ok: false`, `error.code` set |
+| `'closed'` (default) | `block` | `blocked` | `ok: false`, `error.code` set |
+| `'open'` | `allow` | `allowed` | `ok: false`, `error.code` set |
 | `'throw'` | — | — | the `SentinelError` is re-thrown |
 
-The default is fail-**open**: the dashboard's rules are all monitor-by-default,
-and a guard that fails closed on a network blip would take your site down with
-the security service. Choose `'closed'` only for endpoints where availability is
-genuinely less important than blocking.
+The default is fail-**closed**: if Sentinel cannot be reached, the guard blocks
+rather than letting traffic through an unenforced control. Pass
+`failureMode: 'open'` only where a Sentinel outage must not take the site down.
 
 `error.code` is one of `configuration`, `timeout`, `network_error`,
 `unauthorized`, `http_error`, `invalid_response`. When a call degrades, the

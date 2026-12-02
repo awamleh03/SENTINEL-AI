@@ -9,7 +9,12 @@ import json
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from flask import Blueprint, request, jsonify, current_app
+from modules.auth import token_required
 from modules.database import save_scan_record, save_alert_record
+from modules.request_limit import enforce
+
+_MAX_TEXT = 1_000_000
+_ALLOWED_EXT = {'txt', 'log', 'py', 'js', 'html', 'csv', 'json', 'out', 'err', 'md'}
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -190,7 +195,10 @@ def analyze_code_ai(code_snippet=None, log_content=None):
         "risk_score (0-100), risk_level (low/medium/high/critical), summary."
     )
 
-    target_content = f"Code Snippet:\n{code_snippet or ''}\n\nLog Content:\n{log_content or ''}"
+    target_content = (
+        f"Code Snippet:\n{str(code_snippet or '')[:8000]}\n\n"
+        f"Log Content:\n{str(log_content or '')[:8000]}"
+    )
 
     payload = {
         "model": model,
@@ -320,20 +328,24 @@ def analyze_code_or_log(text, input_type='auto', filename=None):
 def _load_input_from_request():
     file = request.files.get('file')
     if file:
-        filename = file.filename
+        filename = str(file.filename or 'upload.txt')[:200]
         ext = filename.rsplit('.', 1)[-1].lower() if '.' in filename else ''
-        try:
-            raw = file.read()
-            text = raw.decode('utf-8', errors='replace')
-        except Exception as e:
-            return None, None, f'Failed to read uploaded file: {str(e)[:100]}'
-        itype = 'log' if ext in {'log', 'txt', 'out', 'err'} else 'code'
+        if ext not in _ALLOWED_EXT:
+            return None, None, 'Unsupported file type'
+        raw = file.read(_MAX_TEXT + 1)
+        if len(raw) > _MAX_TEXT:
+            return None, None, 'Input exceeds 1MB limit'
+        text = raw.decode('utf-8', errors='replace')
         return text, filename, None
 
     data = request.get_json(silent=True)
     if data and ('code' in data or 'text' in data or 'log' in data or 'content' in data):
         text = data.get('code') or data.get('text') or data.get('log') or data.get('content') or ''
-        filename = data.get('filename')
+        if not isinstance(text, str):
+            text = str(text)
+        if len(text) > _MAX_TEXT:
+            return None, None, 'Input exceeds 1MB limit'
+        filename = str(data.get('filename') or 'input.txt')[:200]
         itype = data.get('type', 'auto')
         if data.get('code') is not None:
             itype = 'code'
@@ -342,6 +354,8 @@ def _load_input_from_request():
         return text, filename, None
 
     raw = request.get_data(cache=False)
+    if raw and len(raw) > _MAX_TEXT:
+        return None, None, 'Input exceeds 1MB limit'
     if raw and len(raw) > 0:
         try:
             return raw.decode('utf-8', errors='replace'), 'raw_payload.txt', None
@@ -352,15 +366,19 @@ def _load_input_from_request():
 
 
 @scanguard_bp.route('/analyze', methods=['POST'])
+@token_required
 def analyze():
+    blocked = enforce('scanguard', 20, 60, str(request.current_user.id))
+    if blocked:
+        return blocked
     try:
         text, filename, error = _load_input_from_request()
         if error:
             return jsonify({'error': error}), 400
         if not isinstance(text, str) or len(text) == 0:
             return jsonify({'error': 'Empty input received'}), 400
-        if len(text) > 10 * 1024 * 1024:
-            return jsonify({'error': 'Input exceeds 10MB limit'}), 413
+        if len(text) > _MAX_TEXT:
+            return jsonify({'error': 'Input exceeds 1MB limit'}), 413
 
         result = analyze_code_or_log(text, filename=filename)
 
@@ -396,11 +414,12 @@ def analyze():
         logger.info(f"ScanGuard analyze: {result['total_issues_found']} issues, risk={result['risk_score']}")
         return jsonify(result), 200
     except Exception as e:
-        logger.error(f"ScanGuard analyze error: {str(e)}")
-        return jsonify({'error': f'Analysis failed: {str(e)[:200]}'}), 500
+        logger.exception('ScanGuard analyze error')
+        return jsonify({'error': 'Analysis failed'}), 500
 
 
 @scanguard_bp.route('/rules', methods=['GET'])
+@token_required
 def rules_info():
     info = {
         'sqli': len(SQLI_PATTERNS),

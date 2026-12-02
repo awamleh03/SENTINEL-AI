@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import re
 import time
 import smtplib
 import logging
@@ -8,6 +9,7 @@ import datetime
 import urllib.error
 import urllib.request
 from email.mime.text import MIMEText
+from urllib.parse import urlparse
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
@@ -18,6 +20,8 @@ from modules.database import (
     NotificationChannel, NotificationLog, NotificationAggregate
 )
 from modules.auth import token_required
+from modules.request_limit import enforce
+from modules.secretbox import seal_json
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -44,6 +48,48 @@ _SECRET_FIELDS = {
     'whatsapp': {'access_token'},
 }
 
+_EMAIL = re.compile(r'^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{1,63}$')
+_TG_TOKEN = re.compile(r'^\d{5,}:[A-Za-z0-9_-]{20,}$')
+_TG_CHAT = re.compile(r'^-?\d{1,20}$')
+_WA_TOKEN = re.compile(r'^[A-Za-z0-9_-]{20,}$')
+_WA_PHONE = re.compile(r'^\d{5,20}$')
+_WA_TO = re.compile(r'^\d{8,15}$')
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, 'redirect blocked', headers, fp)
+
+
+def _validate_channel_config(channel_type, config):
+    """Reject values that could inject headers or retarget a transport."""
+    for value in config.values():
+        if isinstance(value, str) and any(ch in value for ch in '\r\n\x00'):
+            raise ValueError('invalid config value')
+        if not isinstance(value, (str, int, float)):
+            raise ValueError('invalid config value')
+    if channel_type == 'email':
+        if not _EMAIL.match(str(config.get('to_address') or '')):
+            raise ValueError('invalid recipient address')
+    elif channel_type == 'slack':
+        parsed = urlparse(str(config.get('webhook_url') or ''))
+        host = (parsed.hostname or '').lower()
+        if (parsed.scheme != 'https' or host != 'hooks.slack.com'
+                or parsed.username or parsed.password or parsed.port not in (None, 443)):
+            raise ValueError('slack webhook must be an https://hooks.slack.com URL')
+    elif channel_type == 'telegram':
+        if not _TG_TOKEN.match(str(config.get('bot_token') or '')):
+            raise ValueError('invalid telegram bot token')
+        if not _TG_CHAT.match(str(config.get('chat_id') or '')):
+            raise ValueError('invalid telegram chat id')
+    elif channel_type == 'whatsapp':
+        if not _WA_TOKEN.match(str(config.get('access_token') or '')):
+            raise ValueError('invalid whatsapp access token')
+        if not _WA_PHONE.match(str(config.get('phone_number_id') or '')):
+            raise ValueError('invalid whatsapp phone number id')
+        if not _WA_TO.match(str(config.get('to_number') or '')):
+            raise ValueError('invalid whatsapp recipient')
+
 
 # --- helpers ----------------------------------------------------------------
 def _get_owned_channel(channel_id, user_id):
@@ -69,20 +115,20 @@ def _dedup_key(event):
 
 # --- transports -------------------------------------------------------------
 def _send_email(cfg, subject, body, app):
-    host = cfg.get('smtp_host') or app.config.get('ALERT_SMTP_HOST')
-    port = int(cfg.get('smtp_port') or app.config.get('ALERT_SMTP_PORT') or 587)
-    user = cfg.get('smtp_user') or app.config.get('ALERT_SMTP_USER')
-    password = cfg.get('smtp_password') or app.config.get('ALERT_SMTP_PASSWORD')
-    sender = cfg.get('smtp_from') or app.config.get('ALERT_SMTP_FROM') or user
-    use_tls = cfg.get('use_tls')
-    if use_tls is None:
-        use_tls = app.config.get('ALERT_SMTP_USE_TLS', True)
+    # SMTP host, port and credentials come only from the server environment.
+    # A channel may choose the recipient, not where the server connects.
+    host = app.config.get('ALERT_SMTP_HOST')
+    port = int(app.config.get('ALERT_SMTP_PORT') or 587)
+    user = app.config.get('ALERT_SMTP_USER')
+    password = app.config.get('ALERT_SMTP_PASSWORD')
+    sender = app.config.get('ALERT_SMTP_FROM') or user
+    use_tls = app.config.get('ALERT_SMTP_USE_TLS', True)
     timeout = app.config.get('ALERT_SMTP_TIMEOUT', 10)
     to_address = cfg.get('to_address')
 
     if not host:
         raise RuntimeError('SMTP host is not configured')
-    if not to_address:
+    if not to_address or not _EMAIL.match(str(to_address)):
         raise RuntimeError('recipient address is not configured')
 
     msg = MIMEText(body, 'plain', 'utf-8')
@@ -104,13 +150,15 @@ def _http_post_json(url, payload, timeout=10, headers=None):
     req.add_header('Content-Type', 'application/json')
     for k, v in (headers or {}).items():
         req.add_header(k, v)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    opener = urllib.request.build_opener(_NoRedirect)
+    with opener.open(req, timeout=timeout) as resp:
         return resp.status, resp.read().decode('utf-8', errors='replace')
 
 
 def _send_slack(cfg, subject, body, app):
     url = cfg.get('webhook_url')
-    if not url:
+    parsed = urlparse(str(url or ''))
+    if parsed.scheme != 'https' or (parsed.hostname or '').lower() != 'hooks.slack.com':
         raise RuntimeError('Slack webhook URL is not configured')
     status, _ = _http_post_json(url, {'text': f'*{subject}*\n{body}'}, timeout=10)
     if status >= 300:
@@ -118,9 +166,9 @@ def _send_slack(cfg, subject, body, app):
 
 
 def _send_telegram(cfg, subject, body, app):
-    token = cfg.get('bot_token')
-    chat_id = cfg.get('chat_id')
-    if not token or not chat_id:
+    token = str(cfg.get('bot_token') or '')
+    chat_id = str(cfg.get('chat_id') or '')
+    if not _TG_TOKEN.match(token) or not _TG_CHAT.match(chat_id):
         raise RuntimeError('Telegram bot token/chat id is not configured')
     url = f'https://api.telegram.org/bot{token}/sendMessage'
     status, _ = _http_post_json(url, {'chat_id': chat_id, 'text': f'{subject}\n{body}'}, timeout=10)
@@ -129,10 +177,10 @@ def _send_telegram(cfg, subject, body, app):
 
 
 def _send_whatsapp(cfg, subject, body, app):
-    token = cfg.get('access_token')
-    phone_number_id = cfg.get('phone_number_id')
-    to_number = cfg.get('to_number')
-    if not token or not phone_number_id or not to_number:
+    token = str(cfg.get('access_token') or '')
+    phone_number_id = str(cfg.get('phone_number_id') or '')
+    to_number = str(cfg.get('to_number') or '')
+    if not _WA_TOKEN.match(token) or not _WA_PHONE.match(phone_number_id) or not _WA_TO.match(to_number):
         raise RuntimeError('WhatsApp access token/phone number id/recipient is not configured')
     url = f'https://graph.facebook.com/v20.0/{phone_number_id}/messages'
     payload = {
@@ -169,10 +217,12 @@ def deliver(app, channel, subject, body):
     try:
         transport(channel._parsed_config(), subject, body[:2000], app)
         return True, None
-    except (smtplib.SMTPException, urllib.error.URLError, RuntimeError, OSError) as e:
-        return False, str(e)
-    except Exception as e:  # pragma: no cover - defensive
-        return False, f'unexpected error: {e}'
+    except Exception as e:
+        logger.warning(
+            'notification delivery failed channel=%s type=%s',
+            getattr(channel, 'id', None), type(e).__name__
+        )
+        return False, 'delivery_failed'
 
 
 # --- public operations ------------------------------------------------------
@@ -188,10 +238,9 @@ def send_system_email(app, to_address, subject, body):
     try:
         _send_email({'to_address': to_address}, subject, body, app)
         return True, None
-    except (smtplib.SMTPException, urllib.error.URLError, RuntimeError, OSError) as e:
-        return False, str(e)
-    except Exception as e:  # pragma: no cover - defensive
-        return False, f'unexpected error: {e}'
+    except Exception as e:
+        logger.warning('system email failed type=%s', type(e).__name__)
+        return False, 'delivery_failed'
 
 
 def test_channel(app, channel):
@@ -243,6 +292,22 @@ def notify_event(app, channel, event):
 
     # New window: send now, including the count of events suppressed since the
     # previous window (if any).
+    cap = app.config.get('NOTIFY_MAX_SENDS_PER_HOUR', 20)
+    since = now - datetime.timedelta(hours=1)
+    sent_recent = NotificationLog.query.filter(
+        NotificationLog.channel_id == channel.id,
+        NotificationLog.status == 'sent',
+        NotificationLog.created_at >= since,
+    ).count()
+    if sent_recent >= cap:
+        db.session.add(NotificationLog(
+            user_id=channel.user_id, site_id=event.site_id, channel_id=channel.id,
+            event_id=event.id, channel_type=channel.channel_type,
+            status='suppressed', dedup_key=key,
+        ))
+        db.session.commit()
+        return 'suppressed'
+
     suppressed = agg.count if agg else 0
     if agg:
         agg.window_start = now
@@ -335,13 +400,17 @@ def create_channel():
     missing = _REQUIRED_FIELDS[channel_type] - set(config.keys())
     if missing:
         return jsonify({'error': f"missing required config fields: {sorted(missing)}"}), 400
+    try:
+        _validate_channel_config(channel_type, config)
+    except ValueError as exc:
+        return jsonify({'error': str(exc)}), 400
 
     channel = NotificationChannel(
         user_id=request.current_user.id,
         site_id=site_id,
         channel_type=channel_type,
         name=name,
-        config=json.dumps({k: v for k, v in config.items()}),
+        config=seal_json(current_app.config.get('SECRET_KEY') or '', config),
         min_severity=data.get('min_severity', 'medium'),
         is_enabled=False,
         is_verified=False,
@@ -385,7 +454,11 @@ def update_channel(channel_id):
             if k in _SECRET_FIELDS.get(channel.channel_type, set()) and (v is None or v == ''):
                 continue
             cfg[k] = v
-        channel.config = json.dumps(cfg)
+        try:
+            _validate_channel_config(channel.channel_type, cfg)
+        except ValueError as exc:
+            return jsonify({'error': str(exc)}), 400
+        channel.config = seal_json(current_app.config.get('SECRET_KEY') or '', cfg)
         # Changing the configuration invalidates verification until re-tested.
         channel.is_verified = False
 
@@ -415,6 +488,9 @@ def delete_channel(channel_id):
 @notifications_bp.route('/notifications/channels/<int:channel_id>/test', methods=['POST'])
 @token_required
 def test_channel_route(channel_id):
+    blocked = enforce('notify-test', 5, 3600, str(request.current_user.id))
+    if blocked:
+        return blocked
     channel = _get_owned_channel(channel_id, request.current_user.id)
     if not channel:
         return jsonify({'error': 'Channel not found'}), 404
@@ -422,7 +498,7 @@ def test_channel_route(channel_id):
     if ok:
         return jsonify({'message': 'Test notification sent', 'verified': True,
                         'channel': channel.to_public_dict()}), 200
-    return jsonify({'error': error or 'test failed', 'verified': False,
+    return jsonify({'error': 'Test notification failed', 'verified': False,
                     'channel': channel.to_public_dict()}), 400
 
 
