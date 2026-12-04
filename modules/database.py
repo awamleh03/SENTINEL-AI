@@ -675,23 +675,30 @@ class PasswordResetToken(db.Model):
         return f'<PasswordResetToken user={self.user_id} used={self.used_at is not None}>'
 
 
-def _ensure_token_version_column():
-    """Add users.token_version on databases created before that column existed."""
+def _ensure_column(table, column, ddl):
+    """Add one column when an older SQLite file predates the model."""
     from sqlalchemy import inspect, text
     try:
-        insp = inspect(db.engine)
-        if 'users' not in insp.get_table_names():
+        inspector = inspect(db.engine)
+        if table not in inspector.get_table_names():
             return
-        cols = {c['name'] for c in insp.get_columns('users')}
-        if 'token_version' in cols:
+        names = {c['name'] for c in inspector.get_columns(table)}
+        if column in names:
             return
-        db.session.execute(text(
-            'ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0'
-        ))
+        db.session.execute(text(ddl))
         db.session.commit()
     except Exception:
         db.session.rollback()
-        logger.exception('Could not add users.token_version')
+        logger.exception('Could not add %s.%s', table, column)
+
+
+def _ensure_token_version_column():
+    """Add users.token_version on databases created before that column existed."""
+    _ensure_column(
+        'users',
+        'token_version',
+        'ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0',
+    )
 
 
 def init_db(app):
@@ -699,6 +706,10 @@ def init_db(app):
         with app.app_context():
             db.create_all()
             _ensure_token_version_column()
+            # Older installs created scans/alerts before site_id existed.
+            # create_all does not alter those tables, so the dashboard 500s.
+            _ensure_column('scans', 'site_id', 'ALTER TABLE scans ADD COLUMN site_id INTEGER')
+            _ensure_column('alerts', 'site_id', 'ALTER TABLE alerts ADD COLUMN site_id INTEGER')
             logger.info("Database tables initialized successfully.")
     except Exception as e:
         logger.error(f"Failed to initialize database: {str(e)}")
