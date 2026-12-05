@@ -69,9 +69,10 @@ class AccessListTests(unittest.TestCase):
 
     # -- auth / validation ----------------------------------------------------
     def test_endpoints_require_auth(self):
-        self.assertEqual(self.client.get('/api/acl/rules').status_code, 401)
-        self.assertEqual(self.client.post('/api/acl/rules', json={}).status_code, 401)
-        self.assertEqual(self.client.post('/api/acl/check', json={'site_id': 1}).status_code, 401)
+        anon = self.app.test_client()
+        self.assertEqual(anon.get('/api/acl/rules').status_code, 401)
+        self.assertEqual(anon.post('/api/acl/rules', json={}).status_code, 401)
+        self.assertEqual(anon.post('/api/acl/check', json={'site_id': 1}).status_code, 401)
 
     def test_create_rule_defaults(self):
         site = self._new_site(self.token_a)

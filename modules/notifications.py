@@ -21,7 +21,7 @@ from modules.database import (
 )
 from modules.auth import token_required
 from modules.request_limit import enforce
-from modules.secretbox import seal_json
+from modules.secretbox import seal_json, seal_secret
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -410,7 +410,7 @@ def create_channel():
         site_id=site_id,
         channel_type=channel_type,
         name=name,
-        config=seal_json(current_app.config.get('SECRET_KEY') or '', config),
+        config=seal_json(seal_secret(), config),
         min_severity=data.get('min_severity', 'medium'),
         is_enabled=False,
         is_verified=False,
@@ -458,7 +458,7 @@ def update_channel(channel_id):
             _validate_channel_config(channel.channel_type, cfg)
         except ValueError as exc:
             return jsonify({'error': str(exc)}), 400
-        channel.config = seal_json(current_app.config.get('SECRET_KEY') or '', cfg)
+        channel.config = seal_json(seal_secret(), cfg)
         # Changing the configuration invalidates verification until re-tested.
         channel.is_verified = False
 

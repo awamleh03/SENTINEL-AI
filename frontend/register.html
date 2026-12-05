@@ -98,7 +98,7 @@ html[dir=ltr] .lang{left:auto;right:16px}
 </style>
 </head>
 <body>
-  <div class="lang"><button type="button" id="langBtn" onclick="toggleLang()">English</button></div>
+  <div class="lang"><button type="button" id="langBtn">English</button></div>
   <div class="card">
     <div class="brand">
       <div class="brand-icon"><svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/></svg></div>
@@ -133,65 +133,6 @@ html[dir=ltr] .lang{left:auto;right:16px}
     </form>
     <div class="links" id="loginLine">عندك حساب؟ <a href="login.html">تسجيل الدخول</a></div>
   </div>
-<script>
-let lang='ar';
-const t={
-  ar:{title:'إنشاء حساب',sub:'ابدأ بحماية منشأتك خلال دقيقة',user:'اسم المستخدم',email:'البريد الإلكتروني',pass:'كلمة المرور',btn:'إنشاء الحساب',login:'عندك حساب؟ ',loginA:'تسجيل الدخول',brand:'مركز التحكم',hintU:'3–80 حرفاً: حروف وأرقام و . _ -',hintP:'8 أحرف على الأقل، وحرف كبير واحد على الأقل',ok:'تم إنشاء الحساب — جاري التحويل...',net:'تعذر الاتصال بالخادم'},
-  en:{title:'Create account',sub:'Start protecting your organization in a minute',user:'Username',email:'Email',pass:'Password',btn:'Create account',login:'Already have an account? ',loginA:'Sign in',brand:'Control Center',hintU:'3–80 chars: letters, numbers, . _ -',hintP:'At least 8 characters and one uppercase letter',ok:'Account created — redirecting...',net:'Could not reach server'}
-};
-function toggleLang(){
-  lang=lang==='ar'?'en':'ar';
-  document.documentElement.lang=lang;
-  document.documentElement.dir=lang==='ar'?'rtl':'ltr';
-  document.getElementById('langBtn').textContent=lang==='ar'?'English':'العربية';
-  const d=t[lang];
-  document.getElementById('title').textContent=d.title;
-  document.getElementById('subtitle').textContent=d.sub;
-  document.getElementById('lblUser').textContent=d.user;
-  document.getElementById('lblEmail').textContent=d.email;
-  document.getElementById('lblPass').textContent=d.pass;
-  document.getElementById('btnText').textContent=d.btn;
-  document.getElementById('brandSub').textContent=d.brand;
-  document.getElementById('hintUser').textContent=d.hintU;
-  document.getElementById('hintPass').textContent=d.hintP;
-  document.getElementById('loginLine').innerHTML=d.login+'<a href="login.html">'+d.loginA+'</a>';
-}
-const errBox=document.getElementById('errBox');
-const okBox=document.getElementById('okBox');
-const btn=document.getElementById('submitBtn');
-document.getElementById('regForm').addEventListener('submit', async (e)=>{
-  e.preventDefault();
-  errBox.classList.remove('show'); okBox.classList.remove('show');
-  btn.disabled=true; btn.classList.add('loading');
-  const username=document.getElementById('username').value.trim();
-  const email=document.getElementById('email').value.trim();
-  const password=document.getElementById('password').value;
-  try{
-    const res=await fetch('/api/auth/register',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({username, email, password})
-    });
-    const data=await res.json().catch(()=>({}));
-    if(!res.ok){
-      let msg=data.error||'Validation failed';
-      if(Array.isArray(data.details)) msg=data.details.join(' — ');
-      errBox.textContent=msg;
-      errBox.classList.add('show');
-      return;
-    }
-    if(data.token) localStorage.setItem('token', data.token);
-    if(data.user) localStorage.setItem('user', JSON.stringify(data.user));
-    okBox.textContent=t[lang].ok;
-    okBox.classList.add('show');
-    setTimeout(()=>location.href='dashboard.html', 700);
-  }catch(err){
-    errBox.textContent=t[lang].net;
-    errBox.classList.add('show');
-  }finally{
-    btn.disabled=false; btn.classList.remove('loading');
-  }
-});
-</script>
+<script src="/js/register.js" defer></script>
 </body>
 </html>

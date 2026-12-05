@@ -80,7 +80,7 @@ class BotGuardTests(unittest.TestCase):
 
     # -- auth / validation ----------------------------------------------------
     def test_endpoints_require_auth(self):
-        self.assertEqual(self.client.post('/api/botguard/evaluate', json={}).status_code, 401)
+        self.assertEqual(self.app.test_client().post('/api/botguard/evaluate', json={}).status_code, 401)
 
     def test_requires_site_id(self):
         resp = self.client.post('/api/botguard/evaluate', headers=_auth(self.token_a),

@@ -25,6 +25,65 @@ auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
 USERNAME_REGEX = re.compile(r"^[a-zA-Z0-9_.-]{3,80}$")
 
+SESSION_COOKIE = 'sentinel_session'
+DEMO_COOKIE = 'sentinel_demo'
+
+
+def _cookie_flags(max_age):
+    return {
+        'max_age': max_age,
+        'httponly': True,
+        'secure': bool(request.is_secure),
+        'samesite': 'Lax',
+        'path': '/',
+    }
+
+
+def _set_auth_cookies(resp, token, demo=False):
+    """Store the JWT in an HttpOnly cookie. The other cookie is cleared."""
+    if demo:
+        resp.set_cookie(DEMO_COOKIE, token, **_cookie_flags(7200))
+        resp.set_cookie(SESSION_COOKIE, '', max_age=0, httponly=True,
+                        secure=bool(request.is_secure), samesite='Lax', path='/')
+    else:
+        expires = current_app.config.get('JWT_ACCESS_TOKEN_EXPIRES')
+        seconds = int(expires.total_seconds()) if expires is not None else 86400
+        resp.set_cookie(SESSION_COOKIE, token, **_cookie_flags(seconds))
+        resp.set_cookie(DEMO_COOKIE, '', max_age=0, httponly=True,
+                        secure=bool(request.is_secure), samesite='Lax', path='/')
+    return resp
+
+
+def _clear_auth_cookies(resp):
+    flags = dict(httponly=True, secure=bool(request.is_secure), samesite='Lax', path='/')
+    resp.set_cookie(SESSION_COOKIE, '', max_age=0, **flags)
+    resp.set_cookie(DEMO_COOKIE, '', max_age=0, **flags)
+    return resp
+
+
+def _auth_response(payload, token, status=200, demo=False):
+    resp = jsonify(payload)
+    resp.status_code = status
+    return _set_auth_cookies(resp, token, demo=demo)
+
+
+def _request_token():
+    """Bearer header wins; otherwise the HttpOnly session/demo cookie.
+
+    Returns (token, source) where source is 'bearer', 'cookie', 'invalid_header',
+    or 'missing'. Tests that send no credentials still see the same 401 body.
+    """
+    auth_header = request.headers.get('Authorization')
+    if auth_header:
+        parts = auth_header.split()
+        if len(parts) != 2 or parts[0].lower() != 'bearer':
+            return None, 'invalid_header'
+        return parts[1], 'bearer'
+    cookie = request.cookies.get(SESSION_COOKIE) or request.cookies.get(DEMO_COOKIE)
+    if cookie:
+        return cookie, 'cookie'
+    return None, 'missing'
+
 
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt(rounds=12)).decode('utf-8')
@@ -64,16 +123,11 @@ def decode_token(token, app):
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        auth_header = request.headers.get('Authorization')
-        if not auth_header:
+        token, source = _request_token()
+        if source == 'missing':
             return jsonify({'error': 'Authorization header is missing'}), 401
-        try:
-            parts = auth_header.split()
-            if len(parts) != 2 or parts[0].lower() != 'bearer':
-                return jsonify({'error': 'Invalid authorization header format'}), 401
-            token = parts[1]
-        except (AttributeError, IndexError):
-            return jsonify({'error': 'Invalid authorization format'}), 401
+        if source == 'invalid_header' or not token:
+            return jsonify({'error': 'Invalid authorization header format'}), 401
 
         payload, error = decode_token(token, current_app._get_current_object())
         if error:
@@ -104,18 +158,15 @@ def admin_required(f):
 
 
 def load_optional_user():
-    """Return the authenticated User for a valid bearer token, or None.
+    """Return the authenticated User for a valid bearer token or session cookie.
 
     Soft attribution helper for endpoints that also serve anonymous traffic
     (the scanner modules). It never raises and never blocks a request.
     """
-    auth_header = request.headers.get('Authorization')
-    if not auth_header:
+    token, source = _request_token()
+    if source in ('missing', 'invalid_header') or not token:
         return None
-    parts = auth_header.split()
-    if len(parts) != 2 or parts[0].lower() != 'bearer':
-        return None
-    payload, error = decode_token(parts[1], current_app._get_current_object())
+    payload, error = decode_token(token, current_app._get_current_object())
     if error or (payload.get('demo') is True and not payload.get('user_id')):
         return None
     with current_app.app_context():
@@ -138,6 +189,15 @@ def generate_demo_token(app):
     return jwt.encode(payload, app.config['JWT_SECRET_KEY'], algorithm='HS256')
 
 
+def is_demo_scan():
+    """True when the current request is using a scanner-only demo token."""
+    try:
+        from flask import has_request_context
+        return has_request_context() and bool(getattr(request, 'demo_scan', False))
+    except Exception:
+        return False
+
+
 def scanner_token_required(f):
     """Accept a real user session or a short-lived demo scan token.
 
@@ -145,13 +205,12 @@ def scanner_token_required(f):
     """
     @wraps(f)
     def decorated(*args, **kwargs):
-        auth_header = request.headers.get('Authorization')
-        if not auth_header:
+        token, source = _request_token()
+        if source == 'missing':
             return jsonify({'error': 'Authorization header is missing'}), 401
-        parts = auth_header.split()
-        if len(parts) != 2 or parts[0].lower() != 'bearer':
+        if source == 'invalid_header' or not token:
             return jsonify({'error': 'Invalid authorization header format'}), 401
-        payload, error = decode_token(parts[1], current_app._get_current_object())
+        payload, error = decode_token(token, current_app._get_current_object())
         if error:
             return jsonify({'error': error}), 401
         if payload.get('demo') is True and not payload.get('user_id'):
@@ -234,7 +293,10 @@ def demo_session():
     if blocked:
         return blocked
     token = generate_demo_token(current_app._get_current_object())
-    return jsonify({'token': token, 'expires_in': 7200, 'scope': 'scan'}), 200
+    return _auth_response(
+        {'token': token, 'expires_in': 7200, 'scope': 'scan'},
+        token, 200, demo=True,
+    )
 
 
 @auth_bp.route('/register', methods=['POST'])
@@ -273,11 +335,11 @@ def register():
         db.session.commit()
 
         logger.info(f"User registered successfully: {username}")
-        return jsonify({
+        return _auth_response({
             'message': 'User registered successfully',
             'token': token,
             'user': user.to_dict()
-        }), 201
+        }, token, 201)
 
     except IntegrityError as e:
         logger.error(f"Integrity error on register: {str(e)}")
@@ -321,11 +383,11 @@ def login():
         db.session.commit()
 
         logger.info(f"User logged in successfully: {user.username}")
-        return jsonify({
+        return _auth_response({
             'message': 'Login successful',
             'token': token,
             'user': user.to_dict()
-        }), 200
+        }, token, 200)
 
     except Exception as e:
         logger.error(f"Login error: {str(e)}")
@@ -370,7 +432,8 @@ def change_password():
         user.token_version = int(user.token_version or 0) + 1
         db.session.commit()
         logger.info(f"Password changed for user: {user.username}")
-        return jsonify({'message': 'Password changed successfully'}), 200
+        resp = jsonify({'message': 'Password changed successfully'})
+        return _clear_auth_cookies(resp), 200
 
     except Exception as e:
         logger.error(f"Change password error: {str(e)}")
@@ -492,12 +555,27 @@ def reset_password():
         record.used_at = datetime.datetime.utcnow()
         db.session.commit()
         logger.info(f"Password reset completed for user: {user.username}")
-        return jsonify({'message': 'Password has been reset successfully'}), 200
+        resp = jsonify({'message': 'Password has been reset successfully'})
+        return _clear_auth_cookies(resp), 200
 
     except Exception as e:
         logger.error(f"Reset password error: {str(e)}")
         db.session.rollback()
         return jsonify({'error': 'Failed to reset password'}), 500
+
+
+@auth_bp.route('/logout', methods=['POST'])
+def logout():
+    resp = jsonify({'message': 'Logged out'})
+    return _clear_auth_cookies(resp), 200
+
+
+@auth_bp.route('/session', methods=['POST'])
+@token_required
+def persist_session():
+    """Re-issue the HttpOnly session cookie from a still-valid bearer token."""
+    token = generate_token(request.current_user, current_app._get_current_object())
+    return _auth_response({'user': request.current_user.to_dict()}, token, 200)
 
 
 @auth_bp.route('/users', methods=['GET'])

@@ -69,9 +69,10 @@ class RateLimitTests(unittest.TestCase):
 
     # -- auth / validation ----------------------------------------------------
     def test_endpoints_require_auth(self):
-        self.assertEqual(self.client.get('/api/ratelimit/rules').status_code, 401)
-        self.assertEqual(self.client.post('/api/ratelimit/rules', json={}).status_code, 401)
-        self.assertEqual(self.client.post('/api/ratelimit/check', json={'path': '/x'}).status_code, 401)
+        anon = self.app.test_client()
+        self.assertEqual(anon.get('/api/ratelimit/rules').status_code, 401)
+        self.assertEqual(anon.post('/api/ratelimit/rules', json={}).status_code, 401)
+        self.assertEqual(anon.post('/api/ratelimit/check', json={'path': '/x'}).status_code, 401)
 
     def test_create_rule_defaults(self):
         site = self._new_site(self.token_a)

@@ -28,6 +28,10 @@ class Config:
     # Keep it server-side only; it must never be exposed to the browser.
     SENTINEL_API_KEY_PEPPER = os.environ.get('SENTINEL_API_KEY_PEPPER', '')
 
+    # Dedicated key for notification-channel secrets at rest (Fernet). When
+    # unset, seal/open fall back to SECRET_KEY so existing rows keep working.
+    SENTINEL_SEAL_KEY = os.environ.get('SENTINEL_SEAL_KEY', '')
+
     # --- Security event log ---------------------------------------------------
     # How long (in days) security events are retained. The purge helper is only
     # ever run explicitly (never automatically), so this is a policy value.

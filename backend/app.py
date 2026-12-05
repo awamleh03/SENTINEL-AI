@@ -288,12 +288,29 @@ def _require_production_secrets(config_name, config):
             )
 
 
-def create_app(config_name=None):
+def _normalize_config_name(config_name):
+    """Map an env/alias value to a known config. Unknown names become prod.
+
+    Local ``python backend/app.py`` still passes ``dev`` explicitly. Gunicorn
+    and any unset FLASK_ENV use production so DEBUG cannot turn on by accident.
+    """
     if config_name is None:
-        config_name = os.environ.get('FLASK_ENV', 'dev')
-    if config_name == 'production':
-        config_name = 'prod'
-    config = config_by_name.get(config_name, config_by_name['dev'])
+        config_name = os.environ.get('FLASK_ENV') or 'prod'
+    key = str(config_name).strip().lower()
+    mapping = {
+        'prod': 'prod',
+        'production': 'prod',
+        'dev': 'dev',
+        'development': 'dev',
+        'test': 'test',
+        'testing': 'test',
+    }
+    return mapping.get(key, 'prod')
+
+
+def create_app(config_name=None):
+    config_name = _normalize_config_name(config_name)
+    config = config_by_name[config_name]
     _require_production_secrets(config_name, config)
 
     app = Flask(__name__,
@@ -348,12 +365,34 @@ def create_app(config_name=None):
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
-        # The dashboard is a single HTML file with inline scripts, so a strict
-        # script-src would blank the UI. frame-ancestors still blocks clickjacking.
-        response.headers['Content-Security-Policy'] = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+        path = request.path or ''
+        script_src = "'self'"
+        form_action = "'self'"
+        if path in ('/', '/index.html'):
+            # Landing page still loads the Tailwind CDN and posts quotes to
+            # Formspree; dashboard and auth pages use local scripts only.
+            script_src = "'self' https://cdn.tailwindcss.com"
+            form_action = "'self' https://formspree.io"
+        response.headers['Content-Security-Policy'] = (
+            "default-src 'self'; "
+            f"script-src {script_src}; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com data:; "
+            "img-src 'self' data: blob:; "
+            "connect-src 'self'; "
+            "frame-ancestors 'none'; "
+            "base-uri 'self'; "
+            "object-src 'none'; "
+            f"form-action {form_action}"
+        )
         if request.is_secure:
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
         return response
+
+    if not app.config.get('TESTING') and not app.config.get('ALERT_SMTP_HOST'):
+        app.logger.warning(
+            'ALERT_SMTP_HOST is unset; password-reset and email-channel mail will not be sent'
+        )
 
     app.logger.info("SENTINEL-AI app created successfully.")
     return app

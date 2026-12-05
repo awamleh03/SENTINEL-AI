@@ -56,7 +56,7 @@ class TenancyTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_create_site_requires_auth(self):
-        resp = self.client.post('/api/sites', json={'name': 'NoAuth'})
+        resp = self.app.test_client().post('/api/sites', json={'name': 'NoAuth'})
         self.assertEqual(resp.status_code, 401)
 
     def test_update_site(self):

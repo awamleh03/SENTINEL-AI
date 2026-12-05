@@ -115,7 +115,7 @@ class SysGuardFlaskTests(unittest.TestCase):
             db.drop_all()
 
     def test_status_requires_admin(self):
-        resp = self.client.get('/api/sysguard/status')
+        resp = self.app.test_client().get('/api/sysguard/status')
         self.assertEqual(resp.status_code, 401)
 
     def test_status_endpoint_returns_200(self):

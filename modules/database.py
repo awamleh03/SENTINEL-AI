@@ -317,8 +317,10 @@ class NotificationChannel(db.Model):
         raw = self.config
         try:
             from flask import current_app
-            from modules.secretbox import open_config
-            raw = open_config(current_app.config.get('SECRET_KEY') or '', raw)
+            from modules.secretbox import open_config, seal_secret
+            material = seal_secret(current_app.config)
+            fallback = current_app.config.get('SECRET_KEY') or ''
+            raw = open_config(material, raw, fallback=fallback)
         except Exception:
             raw = self.config
         try:
@@ -573,6 +575,26 @@ class RateLimitCounter(db.Model):
         return f'<RateLimitCounter site={self.site_id} scope={self.scope} count={self.count}>'
 
 
+class ApiRateBucket(db.Model):
+    """Platform API limiter counters, shared across gunicorn workers.
+
+    Distinct from per-site RateLimitCounter. The identity (user id or IP) is
+    stored as SHA-256 so raw IPs are not kept in this table.
+    """
+    __tablename__ = 'api_rate_buckets'
+    __table_args__ = (
+        UniqueConstraint('bucket_key', 'window_start', name='uq_api_rate_bucket'),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    bucket_key = Column(String(64), nullable=False, index=True)
+    window_start = Column(Integer, nullable=False)
+    count = Column(Integer, default=0, nullable=False)
+
+    def __repr__(self):
+        return f'<ApiRateBucket {self.bucket_key[:8]} count={self.count}>'
+
+
 # --- Access lists (allow / block) --------------------------------------------
 # An AccessListRule is scoped to exactly one site and matches either a client
 # IP / CIDR range or a request path prefix. Explicit deny (`block`) rules always
@@ -701,15 +723,175 @@ def _ensure_token_version_column():
     )
 
 
+def _upgrade_notification_channel_secrets(app):
+    """Re-seal plaintext and enc:v1 channel configs as Fernet enc:v2."""
+    import json
+    from modules.secretbox import needs_reseal, open_config, seal_json, seal_secret
+
+    material = seal_secret(app.config)
+    fallback = app.config.get('SECRET_KEY') or ''
+    if not material and not fallback:
+        return
+    changed = False
+    for channel in NotificationChannel.query.all():
+        stored = channel.config
+        if not needs_reseal(stored):
+            continue
+        raw = open_config(material, stored, fallback=fallback)
+        if isinstance(stored, str) and stored.startswith('enc:v1:') and raw == '{}':
+            # Decrypt failed; leave the row untouched rather than wiping secrets.
+            continue
+        try:
+            payload = json.loads(raw) if isinstance(raw, str) else {}
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        channel.config = seal_json(material or fallback, payload)
+        changed = True
+    if changed:
+        db.session.commit()
+
+
+def _project_root():
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+
+
+def _migration_lock_path(app):
+    lock_dir = app.config.get('LOG_DIR') or app.config.get('BASE_DIR') or _project_root()
+    try:
+        os.makedirs(lock_dir, exist_ok=True)
+    except OSError:
+        lock_dir = _project_root()
+    return os.path.join(lock_dir, '.alembic.lock')
+
+
+class _FileLock:
+    """Exclusive lock so two gunicorn workers do not migrate at once."""
+
+    def __init__(self, path):
+        self.path = path
+        self.fd = None
+
+    def __enter__(self):
+        self.fd = open(self.path, 'a+')
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                msvcrt.locking(self.fd.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fd.fileno(), fcntl.LOCK_EX)
+        except OSError:
+            logger.exception('Could not acquire migration lock')
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if self.fd is None:
+            return
+        try:
+            if os.name == 'nt':
+                import msvcrt
+                self.fd.seek(0)
+                msvcrt.locking(self.fd.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fd.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        try:
+            self.fd.close()
+        except OSError:
+            pass
+
+
+def alembic_config_for(database_uri, project_root=None):
+    """Build an Alembic Config pointed at this project's migrations and URI."""
+    from alembic.config import Config as AlembicConfig
+    root = project_root or _project_root()
+    cfg = AlembicConfig(os.path.join(root, 'alembic.ini'))
+    cfg.set_main_option('script_location', os.path.join(root, 'migrations'))
+    cfg.set_main_option('sqlalchemy.url', str(database_uri).replace('%', '%%'))
+    return cfg
+
+
+def apply_schema_migrations(database_uri, project_root=None, lock_path=None):
+    """Stamp or upgrade Alembic to head.
+
+    Databases created historically with ``create_all`` have no alembic_version
+    row; those are stamped at head so later revisions run. Empty or already-
+    tracked databases call ``upgrade``.
+    """
+    from alembic import command
+    from sqlalchemy import create_engine, inspect
+
+    root = project_root or _project_root()
+    engine = create_engine(database_uri)
+    try:
+        def _run():
+            inspector = inspect(engine)
+            tables = set(inspector.get_table_names())
+            cfg = alembic_config_for(database_uri, root)
+            if 'alembic_version' in tables:
+                command.upgrade(cfg, 'head')
+            else:
+                command.stamp(cfg, 'head')
+
+        if lock_path:
+            with _FileLock(lock_path):
+                _run()
+        else:
+            _run()
+    finally:
+        engine.dispose()
+
+
+def _configure_sqlite(app):
+    uri = str(app.config.get('SQLALCHEMY_DATABASE_URI') or '')
+    if not uri.startswith('sqlite'):
+        return
+    from sqlalchemy import event
+    engine = db.engine
+    if getattr(engine, '_sentinel_sqlite_pragmas', False):
+        return
+    engine._sentinel_sqlite_pragmas = True
+    memory = ':memory:' in uri
+
+    @event.listens_for(engine, 'connect')
+    def _sqlite_pragmas(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        try:
+            if not memory:
+                cursor.execute('PRAGMA journal_mode=WAL')
+            cursor.execute('PRAGMA busy_timeout=5000')
+        finally:
+            cursor.close()
+
+
 def init_db(app):
     try:
         with app.app_context():
+            _configure_sqlite(app)
+            if not app.config.get('TESTING'):
+                try:
+                    apply_schema_migrations(
+                        app.config['SQLALCHEMY_DATABASE_URI'],
+                        _project_root(),
+                        lock_path=_migration_lock_path(app),
+                    )
+                except Exception:
+                    logger.exception('Alembic migrations failed; falling back to create_all')
             db.create_all()
             _ensure_token_version_column()
             # Older installs created scans/alerts before site_id existed.
             # create_all does not alter those tables, so the dashboard 500s.
             _ensure_column('scans', 'site_id', 'ALTER TABLE scans ADD COLUMN site_id INTEGER')
             _ensure_column('alerts', 'site_id', 'ALTER TABLE alerts ADD COLUMN site_id INTEGER')
+            try:
+                _upgrade_notification_channel_secrets(app)
+            except Exception:
+                db.session.rollback()
+                logger.exception('Could not upgrade notification channel secrets')
             logger.info("Database tables initialized successfully.")
     except Exception as e:
         logger.error(f"Failed to initialize database: {str(e)}")

@@ -114,8 +114,9 @@ class IsolationTests(unittest.TestCase):
 
     # --- Unauthenticated access is rejected ---
     def test_unauthenticated_reads_rejected(self):
+        anon = self.app.test_client()
         for path in ('/api/scans', '/api/alerts', '/api/dashboard/summary', '/api/sites'):
-            resp = self.client.get(path)
+            resp = anon.get(path)
             self.assertEqual(resp.status_code, 401, f'{path} should require auth')
 
 

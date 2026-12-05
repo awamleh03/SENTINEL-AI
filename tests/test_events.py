@@ -54,11 +54,11 @@ class SecurityEventTests(unittest.TestCase):
 
     # --- access control -----------------------------------------------------
     def test_list_events_requires_auth(self):
-        resp = self.client.get('/api/events')
+        resp = self.app.test_client().get('/api/events')
         self.assertEqual(resp.status_code, 401)
 
     def test_get_event_requires_auth(self):
-        resp = self.client.get('/api/events/1')
+        resp = self.app.test_client().get('/api/events/1')
         self.assertEqual(resp.status_code, 401)
 
     # --- real producer: apikey-info writes an attributable event ------------

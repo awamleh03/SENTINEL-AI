@@ -72,10 +72,11 @@ class PolicyTests(unittest.TestCase):
 
     # -- auth / validation ----------------------------------------------------
     def test_endpoints_require_auth(self):
-        self.assertEqual(self.client.get('/api/policies').status_code, 401)
-        self.assertEqual(self.client.post('/api/policies', json={}).status_code, 401)
-        self.assertEqual(self.client.post('/api/policies/evaluate',
-                                          json={'path': '/x'}).status_code, 401)
+        anon = self.app.test_client()
+        self.assertEqual(anon.get('/api/policies').status_code, 401)
+        self.assertEqual(anon.post('/api/policies', json={}).status_code, 401)
+        self.assertEqual(anon.post('/api/policies/evaluate',
+                                   json={'path': '/x'}).status_code, 401)
 
     def test_create_policy_defaults_to_monitor(self):
         site = self._new_site(self.token_a)

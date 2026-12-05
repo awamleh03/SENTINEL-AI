@@ -20,10 +20,15 @@ if config.config_file_name is not None:
     except Exception:
         pass
 
-# Resolve the connection URL: the DATABASE_URL environment variable wins,
-# otherwise fall back to the application default (local SQLite file).
-DB_URL = os.environ.get('DATABASE_URL') or Config.SQLALCHEMY_DATABASE_URI
-config.set_main_option('sqlalchemy.url', DB_URL)
+# Prefer a URL already set on the Alembic config (in-process boot), then
+# DATABASE_URL, then the application default. The ini placeholder is ignored.
+_PLACEHOLDER = 'driver://user:pass@localhost/dbname'
+_configured = config.get_main_option('sqlalchemy.url')
+if _configured and _configured != _PLACEHOLDER:
+    DB_URL = _configured
+else:
+    DB_URL = os.environ.get('DATABASE_URL') or Config.SQLALCHEMY_DATABASE_URI
+config.set_main_option('sqlalchemy.url', DB_URL.replace('%', '%%'))
 
 # Metadata used for autogenerate / future revisions.
 target_metadata = db.metadata

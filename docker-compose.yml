@@ -12,7 +12,14 @@ services:
       - FLASK_ENV=prod
       - SECRET_KEY=${SECRET_KEY}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
-      - DATABASE_URL=sqlite:////app/data/sentinel.db
+      - SENTINEL_SEAL_KEY=${SENTINEL_SEAL_KEY:-}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/data/sentinel.db}
+      - ALERT_SMTP_HOST=${ALERT_SMTP_HOST:-}
+      - ALERT_SMTP_PORT=${ALERT_SMTP_PORT:-587}
+      - ALERT_SMTP_USER=${ALERT_SMTP_USER:-}
+      - ALERT_SMTP_PASSWORD=${ALERT_SMTP_PASSWORD:-}
+      - ALERT_SMTP_FROM=${ALERT_SMTP_FROM:-}
+      - ALERT_SMTP_USE_TLS=${ALERT_SMTP_USE_TLS:-true}
     volumes:
       - sentinel_data:/app/data
     networks:

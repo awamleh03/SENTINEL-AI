@@ -50,7 +50,7 @@ class NotificationChannelTests(unittest.TestCase):
         return resp.get_json()['channel']
 
     def test_list_requires_auth(self):
-        self.assertEqual(self.client.get('/api/notifications/channels').status_code, 401)
+        self.assertEqual(self.app.test_client().get('/api/notifications/channels').status_code, 401)
 
     def test_create_requires_valid_type(self):
         resp = self.client.post('/api/notifications/channels', headers=_auth(self.token_a),

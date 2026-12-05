@@ -145,13 +145,14 @@ class AuthorizationTests(unittest.TestCase):
     # --- 1. missing / malformed / invalid credentials -> 401 ----------------
 
     def test_anonymous_get_requires_authentication(self):
+        anon = self.app.test_client()
         for path in PROTECTED_GETS:
             with self.subTest(path=path):
-                resp = self.client.get(path)
+                resp = anon.get(path)
                 self.assertEqual(resp.status_code, 401, f'{path} must require auth')
 
     def test_missing_authorization_header_is_401(self):
-        resp = self.client.get('/api/sites')
+        resp = self.app.test_client().get('/api/sites')
         self.assertEqual(resp.status_code, 401)
         self.assertIn('error', resp.get_json())
 
@@ -209,7 +210,7 @@ class AuthorizationTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 401)
 
     def test_protected_write_requires_authentication(self):
-        resp = self.client.post('/api/sites', json={'name': 'x', 'domain': 'x.test'})
+        resp = self.app.test_client().post('/api/sites', json={'name': 'x', 'domain': 'x.test'})
         self.assertEqual(resp.status_code, 401)
 
     # --- 2. admin-only endpoints -> 403 for non-admins ----------------------
@@ -222,10 +223,11 @@ class AuthorizationTests(unittest.TestCase):
                 self.assertEqual(resp.status_code, 403, f'{path} is admin-only')
 
     def test_admin_endpoints_reject_anonymous_user(self):
+        anon = self.app.test_client()
         for method, path in (('GET', '/api/auth/users'),
                              ('POST', '/api/events/purge')):
             with self.subTest(path=path):
-                resp = self.client.open(path, method=method)
+                resp = anon.open(path, method=method)
                 self.assertEqual(resp.status_code, 401, f'{path} must require auth')
 
     def test_admin_can_reach_admin_endpoints(self):

@@ -9,7 +9,7 @@ import json
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 from flask import Blueprint, request, jsonify, current_app
-from modules.auth import scanner_token_required, token_required
+from modules.auth import scanner_token_required, token_required, is_demo_scan
 from modules.database import save_scan_record, save_alert_record
 from modules.request_limit import caller_key, enforce
 
@@ -174,6 +174,8 @@ def _code_stats(text):
 
 
 def analyze_code_ai(code_snippet=None, log_content=None):
+    if is_demo_scan():
+        return None
     api_key = os.getenv('OPENAI_API_KEY') or os.getenv('GROQ_API_KEY')
     if not api_key:
         return None
