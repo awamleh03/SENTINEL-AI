@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SENTINEL-AI | مركز التحكم</title>
+  <title>Sentinel | مركز التحكم</title>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -90,13 +90,14 @@
       border-bottom: 1px solid var(--border);
     }
     .brand-icon {
-      width: 10px; height: 10px;
-      background: var(--primary);
-      border-radius: var(--radius-pill);
+      width: 48px; height: 48px;
+      background: transparent;
+      border-radius: 0;
       display: grid; place-items: center;
       box-shadow: none;
       flex-shrink: 0;
     }
+    .brand-icon img { width: 48px; height: 48px; object-fit: contain; display: block; }
     .brand-icon svg { display: none; }
     .brand-text strong { display: block; font-size: 0.92rem; font-weight: 700; letter-spacing: -0.01em; }
     .brand-text span { font-size: 0.68rem; color: var(--text-muted); font-weight: 500; }
@@ -629,12 +630,10 @@
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-brand">
       <div class="brand-icon">
-        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"/>
-        </svg>
+        <img src="/img/sentinel-logo.png" alt="" width="48" height="48" />
       </div>
       <div class="brand-text">
-        <strong>SENTINEL-AI</strong>
+        <strong>Sentinel</strong>
         <span data-i18n="control_center">مركز التحكم</span>
       </div>
     </div>

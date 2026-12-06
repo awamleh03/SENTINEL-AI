@@ -33,12 +33,12 @@ body { background: var(--color-paper); color: var(--color-ink); font-size: 17px;
   text-decoration: none;
   min-width: 0;
 }
-.brand-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-accent);
+.brand-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
   flex-shrink: 0;
+  display: block;
 }
 .brand-name { font-weight: 500; font-size: var(--text-sm); }
 .brand-sub { display: block; font-size: var(--text-xs); color: var(--color-muted); }
