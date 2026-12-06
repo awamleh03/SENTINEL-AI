@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sentinel | منصة أمنية موحّدة</title>
-  <meta name="description" content="منصة أمنية واحدة تفحص المستندات والبريد والسيرفرات والكاميرات والأكواد من لوحة تحكم واحدة. خيار On-Premise وتوافق مع متطلبات الأمن السيبراني." />
+  <meta name="description" content="منصة أمنية واحدة تفحص المستندات والبريد والسيرفرات والكاميرات والأكواد من لوحة تحكم واحدة. خيار تشغيل محلي." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
   <nav class="site-nav">
     <div class="container nav-inner">
       <a href="/" class="brand">
-        <img class="brand-logo" src="/img/sentinel-logo.png" alt="" width="48" height="48" />
+        <img class="brand-logo" src="/img/sentinel-logo.png" alt="" width="36" height="36" />
         <span>
           <span class="brand-name">Sentinel</span>
           <span class="brand-sub" id="brand-sub">منصة ذكاء أمني</span>
@@ -35,71 +35,76 @@
   </nav>
 
   <section class="hero">
-    <img class="hero__photo" src="/img/vallee-brouillard-1920.jpg" alt="وادي مغطى بالضباب عند الغسق" width="1920" height="1280" />
-    <div class="hero__scrim" aria-hidden="true"></div>
     <div class="container">
       <div class="hero-grid">
         <div class="hero-copy">
           <h1>
             <span data-ar="منصة أمنية واحدة." data-en="One security platform.">منصة أمنية واحدة.</span>
-            <span data-ar="تحمي كل شيء." data-en="Every surface protected.">تحمي كل شيء.</span>
+            <span data-ar="من لوحة واحدة." data-en="From one dashboard.">من لوحة واحدة.</span>
           </h1>
-          <p class="kicker" data-ar="منصة أمنية موحّدة للمنشآت" data-en="Unified Security Platform">منصة أمنية موحّدة للمنشآت</p>
+          <p class="kicker" data-ar="منصة أمنية موحّدة للمنشآت" data-en="Unified security platform">منصة أمنية موحّدة للمنشآت</p>
           <p class="lead" data-ar="افحص ملفات PDF، صنّف الإيميلات، راقب السيرفرات، اكتشف الحركة على الكاميرات، ودقّق الأكواد — كل ذلك من لوحة تحكم واحدة." data-en="Scan PDFs, classify emails, monitor servers, detect camera motion, and audit code — all from a single dashboard.">
             افحص ملفات PDF، صنّف الإيميلات، راقب السيرفرات، اكتشف الحركة على الكاميرات، ودقّق الأكواد — كل ذلك من لوحة تحكم واحدة.
           </p>
           <div class="hero-cta">
             <a href="dashboard.html?demo=doc" class="btn">
-              <span data-ar="جرّب مجاناً" data-en="Start Free Trial">جرّب مجاناً</span>
+              <span data-ar="جرّب مجاناً" data-en="Try free">جرّب مجاناً</span>
               <svg class="btn-arrow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
             </a>
             <a href="#modules" class="btn btn--ghost">
-              <span data-ar="تعرّف على الموديلات" data-en="Explore Modules">تعرّف على الموديلات</span>
+              <span data-ar="تعرّف على الموديلات" data-en="Explore modules">تعرّف على الموديلات</span>
             </a>
           </div>
-          <p class="hero-note" data-ar="مصمم ليوافق متطلبات الأمن السيبراني • لا يتطلب بطاقة ائتمان للتجربة" data-en="Aligned with cybersecurity controls • No credit card required">مصمم ليوافق متطلبات الأمن السيبراني • لا يتطلب بطاقة ائتمان للتجربة</p>
+          <p class="hero-note" data-ar="لا يتطلب بطاقة ائتمان للتجربة" data-en="No credit card required">لا يتطلب بطاقة ائتمان للتجربة</p>
         </div>
-        <div class="glass">
-          <div class="glass-head">
+        <div class="board">
+          <div class="board-head">
             <strong>Sentinel</strong>
-            <span class="status-ok">risk overview</span>
+            <span class="status-ok" data-ar="مثال من اللوحة" data-en="Dashboard example">مثال من اللوحة</span>
           </div>
+          <p class="board-note" data-ar="أرقام للعرض فقط، ليست قراءة حية." data-en="Sample numbers only, not live readings.">أرقام للعرض فقط، ليست قراءة حية.</p>
           <div class="mod-row">
             <span class="mod-name">DocGuard</span>
             <span class="num">62</span>
-            <span class="status-wait">CRITICAL</span>
+            <span class="status-wait" data-ar="حرج" data-en="حرج">حرج</span>
             <div class="meter" aria-hidden="true"><span class="meter-62"></span></div>
           </div>
           <div class="mod-row">
             <span class="mod-name">MailGuard</span>
             <span class="num">88</span>
-            <span class="status-ok">watch</span>
+            <span class="status-ok" data-ar="مراقبة" data-en="مراقبة">مراقبة</span>
             <div class="meter" aria-hidden="true"><span class="meter-88"></span></div>
           </div>
           <div class="mod-row">
             <span class="mod-name">SysGuard</span>
             <span class="num">45</span>
-            <span class="status-ok">watch</span>
+            <span class="status-ok" data-ar="مراقبة" data-en="مراقبة">مراقبة</span>
             <div class="meter" aria-hidden="true"><span class="meter-45"></span></div>
+          </div>
+          <div class="mod-row">
+            <span class="mod-name">CamGuard</span>
+            <span class="num">70</span>
+            <span class="status-ok" data-ar="مراقبة" data-en="مراقبة">مراقبة</span>
+            <div class="meter" aria-hidden="true"><span class="meter-70"></span></div>
           </div>
           <div class="mod-row">
             <span class="mod-name">ScanGuard</span>
             <span class="num">73</span>
-            <span class="status-wait">watch</span>
+            <span class="status-ok" data-ar="مراقبة" data-en="مراقبة">مراقبة</span>
             <div class="meter" aria-hidden="true"><span class="meter-73"></span></div>
           </div>
           <div class="signs">
             <div class="sign">
               <div class="num">5</div>
-              <small data-ar="موديلات أمنية" data-en="Security modules">موديلات أمنية</small>
+              <small data-ar="موديلات أمنية" data-en="موديلات أمنية">موديلات أمنية</small>
             </div>
             <div class="sign">
               <div class="num">1</div>
-              <small data-ar="لوحة تحكم" data-en="Dashboard">لوحة تحكم</small>
+              <small data-ar="لوحة تحكم" data-en="لوحة تحكم">لوحة تحكم</small>
             </div>
             <div class="sign">
-              <div class="num">∞</div>
-              <small data-ar="On-Premise" data-en="On-Premise">On-Premise</small>
+              <div class="num">—</div>
+              <small data-ar="تشغيل محلي" data-en="تشغيل محلي">تشغيل محلي</small>
             </div>
           </div>
         </div>
@@ -112,7 +117,7 @@
       <div class="split">
         <div class="section-head">
           <h2 data-ar="كيف تعمل المنصة؟" data-en="How it works">كيف تعمل المنصة؟</h2>
-          <p class="lead" data-ar="ثلاث خطوات بسيطة لتحقيق الأمان الشامل لمنشأتك." data-en="Three simple steps to achieve complete security for your organization.">ثلاث خطوات بسيطة لتحقيق الأمان الشامل لمنشأتك.</p>
+          <p class="lead" data-ar="ثلاث خطوات بسيطة لمراقبة أوضح لمنشأتك." data-en="Three simple steps for clearer monitoring of your organization.">ثلاث خطوات بسيطة لمراقبة أوضح لمنشأتك.</p>
         </div>
         <div class="tour">
           <div class="tour-item">
@@ -125,7 +130,7 @@
           </div>
           <div class="tour-item">
             <h3><span class="dot" aria-hidden="true"></span><span data-ar="الإدارة من لوحة واحدة" data-en="Manage from a single dashboard">الإدارة من لوحة واحدة</span></h3>
-            <p data-ar="راقب المخاطر، تتبّع التقارير، واتخذ القرار من لوحة قيادة مركزية واحدة (سحابياً أو On-Premise)." data-en="Monitor risks, track reports, and make decisions from a single centralized dashboard.">راقب المخاطر، تتبّع التقارير، واتخذ القرار من لوحة قيادة مركزية واحدة (سحابياً أو On-Premise).</p>
+            <p data-ar="راقب المخاطر، تتبّع التقارير، واتخذ القرار من لوحة قيادة مركزية واحدة (سحابياً أو تشغيلاً محلياً)." data-en="Monitor risks, track reports, and make decisions from a single centralized dashboard.">راقب المخاطر، تتبّع التقارير، واتخذ القرار من لوحة قيادة مركزية واحدة (سحابياً أو تشغيلاً محلياً).</p>
           </div>
         </div>
       </div>
@@ -136,23 +141,35 @@
     <div class="container">
       <div class="section-head">
         <h2 data-ar="ماذا ستحصل عند استخدام Sentinel؟" data-en="What you get with Sentinel">ماذا ستحصل عند استخدام Sentinel؟</h2>
-        <p class="lead" data-ar="منصة واحدة تحل مشكلة تشتت الأدوات وتكلفتها، وتعطيك رؤية أمنية شاملة." data-en="One platform that solves tool sprawl and cost, and gives you complete security visibility.">منصة واحدة تحل مشكلة تشتت الأدوات وتكلفتها، وتعطيك رؤية أمنية شاملة.</p>
+        <p class="lead" data-ar="تنبيهات، فاحصات، قواعد موقع، وسجل أحداث — من لوحة واحدة." data-en="Alerts, scanners, site rules, and an event log — from one dashboard.">تنبيهات، فاحصات، قواعد موقع، وسجل أحداث — من لوحة واحدة.</p>
       </div>
       <div class="row">
-        <h3 data-ar="تكلفة أقل" data-en="Lower cost">تكلفة أقل</h3>
-        <p data-ar="منصة واحدة بدل أدوات منفصلة وفواتير متعددة وفرق تشغيل." data-en="One platform instead of separate tools, licenses, and teams.">منصة واحدة بدل أدوات منفصلة وفواتير متعددة وفرق تشغيل.</p>
+        <h3 data-ar="تنبيه فوري على قناتك" data-en="Instant alert on your channel">تنبيه فوري على قناتك</h3>
+        <p data-ar="اربط واتساب أو تيليجرام أو سلاك أو البريد، ويوصلك تنبيه لحظة تسجيل الحدث، بدون ما تفتح اللوحة. والأحداث المتشابهة تتجمّع عشان ما تزعجك الرسائل." data-en="Connect WhatsApp, Telegram, Slack, or email, and you get an alert when the event is saved, without opening the dashboard. Similar events are grouped so messages do not flood you.">اربط واتساب أو تيليجرام أو سلاك أو البريد، ويوصلك تنبيه لحظة تسجيل الحدث، بدون ما تفتح اللوحة. والأحداث المتشابهة تتجمّع عشان ما تزعجك الرسائل.</p>
       </div>
       <div class="row">
-        <h3 data-ar="رؤية موحّدة" data-en="Unified visibility">رؤية موحّدة</h3>
-        <p data-ar="كل التهديدات والتنبيهات في لوحة واحدة بدل التبديل بين أنظمة متعددة." data-en="All threats and alerts in one dashboard instead of switching between tools.">كل التهديدات والتنبيهات في لوحة واحدة بدل التبديل بين أنظمة متعددة.</p>
+        <h3 data-ar="لوحة واحدة بدل أدوات متعددة" data-en="One dashboard instead of many tools">لوحة واحدة بدل أدوات متعددة</h3>
+        <p data-ar="فحص الملفات والإيميلات والأكواد والكاميرا وصحة السيرفر، كلها في مكان واحد." data-en="Scan files, emails, code, cameras, and server health, all in one place.">فحص الملفات والإيميلات والأكواد والكاميرا وصحة السيرفر، كلها في مكان واحد.</p>
       </div>
       <div class="row">
-        <h3 data-ar="تشغيل محلي" data-en="On-Premise">تشغيل محلي</h3>
-        <p data-ar="بياناتك تبقى داخل شبكتك. مناسب للمنشآت الحساسة ومتطلبات الامتثال." data-en="Your data stays inside your network. Ideal for sensitive environments and compliance.">بياناتك تبقى داخل شبكتك. مناسب للمنشآت الحساسة ومتطلبات الامتثال.</p>
+        <h3 data-ar="كشف البوتات والسلوك المشبوه" data-en="Bot and suspicious-behavior detection">كشف البوتات والسلوك المشبوه</h3>
+        <p data-ar="يعطي كل زيارة مشبوهة درجة اشتباه مع السبب، وينبهك في اللوحة عشان تعرف وش يصير في موقعك." data-en="Gives each suspicious visit a suspicion score with a reason, and alerts you in the dashboard so you can see what is happening on your site.">يعطي كل زيارة مشبوهة درجة اشتباه مع السبب، وينبهك في اللوحة عشان تعرف وش يصير في موقعك.</p>
       </div>
       <div class="row">
-        <h3 data-ar="جاهز للامتثال" data-en="Compliance-ready">جاهز للامتثال</h3>
-        <p data-ar="مصمم ليتوافق مع توجهات ومتطلبات الأمن السيبراني السعودية." data-en="Designed to align with Saudi cybersecurity requirements and controls.">مصمم ليتوافق مع توجهات ومتطلبات الأمن السيبراني السعودية.</p>
+        <h3 data-ar="قواعد حماية لموقعك" data-en="Protection rules for your site">قواعد حماية لموقعك</h3>
+        <p data-ar="حد لعدد الطلبات، وقوائم سماح ومنع، وسياسات لكل مسار تختار فيها: سماح أو مراقبة أو حجب." data-en="A request limit, allow/deny lists, and per-path policies you set to allow, monitor, or block.">حد لعدد الطلبات، وقوائم سماح ومنع، وسياسات لكل مسار تختار فيها: سماح أو مراقبة أو حجب.</p>
+      </div>
+      <div class="row">
+        <h3 data-ar="سجل واضح لكل حدث" data-en="A clear log of every event">سجل واضح لكل حدث</h3>
+        <p data-ar="كل تنبيه وفحص يتسجّل، فترجع وتشوف وش صار ومتى." data-en="Every alert and scan is stored, so you can go back and see what happened and when.">كل تنبيه وفحص يتسجّل، فترجع وتشوف وش صار ومتى.</p>
+      </div>
+      <div class="row">
+        <h3 data-ar="مناسب لأصحاب المواقع والمشاريع الصغيرة" data-en="For site owners and small projects">مناسب لأصحاب المواقع والمشاريع الصغيرة</h3>
+        <p data-ar="رؤية أمنية واضحة بلوحة عربية وإنجليزية، بدون تعقيد الأدوات الكبيرة." data-en="A clear security view with an Arabic and English dashboard, without the complexity of large tools.">رؤية أمنية واضحة بلوحة عربية وإنجليزية، بدون تعقيد الأدوات الكبيرة.</p>
+      </div>
+      <div class="row">
+        <h3 data-ar="جرّب بنفسك" data-en="Try it yourself">جرّب بنفسك</h3>
+        <p data-ar="افتح اللوحة كزائر وجرّب الفاحصات مباشرة بدون حساب. ولما تبي تربط موقعك، سجّل وخذ مفتاحك." data-en="Open the dashboard as a guest and try the scanners without an account. When you want to bind your site, sign up and take your key.">افتح اللوحة كزائر وجرّب الفاحصات مباشرة بدون حساب. ولما تبي تربط موقعك، سجّل وخذ مفتاحك.</p>
       </div>
     </div>
   </section>
@@ -194,9 +211,9 @@
       </div>
       <div class="plans">
         <article class="plan">
-          <h3 data-ar="تجريبي" data-en="Free Trial">تجريبي</h3>
+          <h3 data-ar="تجريبي" data-en="Free trial">تجريبي</h3>
           <p class="plan-price" data-ar="مجاناً" data-en="Free">مجاناً</p>
-          <p class="plan-note" data-ar="١٤ يوم — بدون بطاقة ائتمان" data-en="14 days — no credit card">١٤ يوم — بدون بطاقة ائتمان</p>
+          <p class="plan-note" data-ar="بدون بطاقة ائتمان" data-en="No credit card">بدون بطاقة ائتمان</p>
           <ul>
             <li>
               <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
@@ -215,7 +232,6 @@
         </article>
         <article class="plan plan--featured">
           <h3 data-ar="أساسي" data-en="Starter">أساسي</h3>
-          <span class="popular" data-ar="الأكثر طلباً" data-en="Popular">الأكثر طلباً</span>
           <p class="plan-price" data-ar="تواصل معنا" data-en="Contact us">تواصل معنا</p>
           <p class="plan-tag" data-ar="مناسب للمنشآت الصغيرة" data-en="For small organizations">مناسب للمنشآت الصغيرة</p>
           <ul>
@@ -241,7 +257,7 @@
         <article class="plan">
           <h3 data-ar="مؤسسي" data-en="Enterprise">مؤسسي</h3>
           <p class="plan-price" data-ar="تواصل معنا" data-en="Contact us">تواصل معنا</p>
-          <p class="plan-tag" data-ar="للمنشآت المتوسطة والكبيرة" data-en="For mid & large orgs">للمنشآت المتوسطة والكبيرة</p>
+          <p class="plan-tag" data-ar="للمنشآت المتوسطة والكبيرة" data-en="For mid and large orgs">للمنشآت المتوسطة والكبيرة</p>
           <ul>
             <li>
               <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
@@ -249,7 +265,7 @@
             </li>
             <li>
               <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
-              <span data-ar="تشغيل On-Premise كامل" data-en="Full On-Premise">تشغيل On-Premise كامل</span>
+              <span data-ar="تشغيل محلي كامل" data-en="Full local run">تشغيل محلي كامل</span>
             </li>
             <li>
               <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
@@ -269,10 +285,10 @@
 
   <section class="close">
     <div class="container">
-      <h2 data-ar="جاهز تحمي منشأتك؟" data-en="Ready to secure your organization?">جاهز تحمي منشأتك؟</h2>
-      <p class="lead" data-ar="ابدأ تجربتك المجانية خلال أقل من دقيقة. بدون بطاقة ائتمان." data-en="Start your free trial in under a minute. No credit card required.">ابدأ تجربتك المجانية خلال أقل من دقيقة. بدون بطاقة ائتمان.</p>
+      <h2 data-ar="جرّب المنصة من اللوحة" data-en="Try the platform from the dashboard">جرّب المنصة من اللوحة</h2>
+      <p class="lead" data-ar="ابدأ التجربة من اللوحة بدون بطاقة ائتمان." data-en="Start from the dashboard. No credit card required.">ابدأ التجربة من اللوحة بدون بطاقة ائتمان.</p>
       <a href="dashboard.html?demo=doc" class="btn">
-        <span data-ar="ابدأ التجربة المجانية" data-en="Start Free Trial">ابدأ التجربة المجانية</span>
+        <span data-ar="ابدأ التجربة المجانية" data-en="Try free">ابدأ التجربة المجانية</span>
       </a>
     </div>
   </section>
@@ -286,33 +302,32 @@
         <a href="#pricing" data-ar="التسعير" data-en="Pricing">التسعير</a>
       </div>
       <div>
-        <p class="footer-copy" data-ar="© 2026 Sentinel — منصة أمنية موحّدة" data-en="© 2026 Sentinel — Unified Security Platform">© 2026 Sentinel — منصة أمنية موحّدة</p>
-        <p class="footer-copy">Fog in the valley — Thomas Bresson, CC BY 3.0</p>
+        <p class="footer-copy" data-ar="© 2026 Sentinel — منصة أمنية موحّدة" data-en="© 2026 Sentinel — Unified security platform">© 2026 Sentinel — منصة أمنية موحّدة</p>
       </div>
     </div>
   </footer>
 
   <div id="quoteModal" class="modal hidden">
     <div class="modal-card">
-      <button type="button" data-close-quote class="modal-close" aria-label="Close">&times;</button>
-      <h3 data-ar="طلب عرض سعر / تواصل معنا" data-en="Request Quote / Contact Us">طلب عرض سعر / تواصل معنا</h3>
+      <button type="button" data-close-quote class="modal-close" aria-label="إغلاق" data-ar="إغلاق" data-en="Close">&times;</button>
+      <h3 data-ar="طلب عرض سعر / تواصل معنا" data-en="Request quote / contact us">طلب عرض سعر / تواصل معنا</h3>
       <p data-ar="أدخل تفاصيل منشأتك وسنتواصل معك في أسرع وقت لتوفير الحل الأنسب." data-en="Enter your details and we will reach out promptly to provide the best fit solution.">أدخل تفاصيل منشأتك وسنتواصل معك في أسرع وقت لتوفير الحل الأنسب.</p>
       <form action="https://formspree.io/f/maeqvlvw" method="POST">
         <div class="field">
-          <label data-ar="اسم الشركة أو المؤسسة" data-en="Company Name">اسم الشركة أو المؤسسة</label>
+          <label data-ar="اسم الشركة أو المؤسسة" data-en="Company name">اسم الشركة أو المؤسسة</label>
           <input type="text" name="company_name" required placeholder="مثال: شركة التقنية المتقدمة" />
         </div>
         <div class="field">
-          <label data-ar="البريد الإلكتروني للعمل" data-en="Work Email">البريد الإلكتروني للعمل</label>
+          <label data-ar="البريد الإلكتروني للعمل" data-en="Work email">البريد الإلكتروني للعمل</label>
           <input type="email" name="email" required placeholder="name@company.com" />
         </div>
         <div class="field">
-          <label data-ar="تفاصيل الاحتياج (نوع الخطة، On-Premise، عدد المستخدمين، إلخ)" data-en="Requirement Details (Plan type, On-Premise, users, etc.)">تفاصيل الاحتياج (نوع الخطة، On-Premise، عدد المستخدمين، إلخ)</label>
+          <label data-ar="تفاصيل الاحتياج (نوع الخطة، تشغيل محلي، عدد المستخدمين، إلخ)" data-en="Requirement details (plan type, local run, users, etc.)">تفاصيل الاحتياج (نوع الخطة، تشغيل محلي، عدد المستخدمين، إلخ)</label>
           <textarea name="message" rows="4" required placeholder="اكتب تفاصيل متطلباتك هنا..."></textarea>
         </div>
         <div class="modal-actions">
           <button type="button" data-close-quote class="btn btn--ghost" data-ar="إلغاء" data-en="Cancel">إلغاء</button>
-          <button type="submit" class="btn" data-ar="إرسال الطلب" data-en="Submit Request">إرسال الطلب</button>
+          <button type="submit" class="btn" data-ar="إرسال الطلب" data-en="Submit request">إرسال الطلب</button>
         </div>
       </form>
     </div>

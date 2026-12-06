@@ -12,7 +12,7 @@ function toggleLang() {
     document.getElementById('nav-modules').innerText = 'Modules';
     document.getElementById('nav-value').innerText = 'Features';
     document.getElementById('nav-pricing').innerText = 'Pricing';
-    document.getElementById('btn-try-nav').innerText = 'Try Free';
+    document.getElementById('btn-try-nav').innerText = 'Try free';
   } else {
     html.setAttribute('lang', 'ar');
     html.setAttribute('dir', 'rtl');
