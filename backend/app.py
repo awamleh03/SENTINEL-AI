@@ -369,9 +369,7 @@ def create_app(config_name=None):
         script_src = "'self'"
         form_action = "'self'"
         if path in ('/', '/index.html'):
-            # Landing page still loads the Tailwind CDN and posts quotes to
-            # Formspree; dashboard and auth pages use local scripts only.
-            script_src = "'self' https://cdn.tailwindcss.com"
+            # Landing posts quotes to Formspree; scripts stay local (no Tailwind CDN).
             form_action = "'self' https://formspree.io"
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; "

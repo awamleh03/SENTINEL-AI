@@ -2,6 +2,7 @@ __pycache__/
 instance/
 logs/
 .env
+Sentinel-Team/
 sentinel-ai-onprem.tar
 node_modules/
 .next/
