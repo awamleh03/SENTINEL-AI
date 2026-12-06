@@ -89,15 +89,18 @@ class SessionCookieTests(unittest.TestCase):
         self.assertIn('/js/dashboard.js', html)
         self.assertNotRegex(html, r'<script(?![^>]*\bsrc=)')
 
-    def test_landing_csp_allows_formspree_not_tailwind(self):
+    def test_landing_csp_disallows_formspree_and_tailwind(self):
         resp = self.client.get('/')
         csp = resp.headers.get('Content-Security-Policy', '')
         script = csp.split('script-src')[1].split(';')[0]
         self.assertNotIn('cdn.tailwindcss.com', script)
         self.assertIn("script-src 'self'", csp)
-        self.assertIn('https://formspree.io', csp)
+        self.assertNotIn('formspree.io', csp)
+        self.assertIn("form-action 'self'", csp)
         html = resp.get_data(as_text=True)
         self.assertIn('/js/index.js', html)
         self.assertNotIn('cdn.tailwindcss.com', html)
+        self.assertNotIn('formspree.io', html)
+        self.assertNotIn('اطلب عرض سعر', html)
         js = self.client.get('/js/dashboard.js')
         self.assertEqual(js.status_code, 200)

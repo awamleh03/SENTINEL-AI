@@ -365,12 +365,7 @@ def create_app(config_name=None):
         response.headers['X-Frame-Options'] = 'DENY'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
-        path = request.path or ''
         script_src = "'self'"
-        form_action = "'self'"
-        if path in ('/', '/index.html'):
-            # Landing posts quotes to Formspree; scripts stay local (no Tailwind CDN).
-            form_action = "'self' https://formspree.io"
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; "
             f"script-src {script_src}; "
@@ -381,7 +376,7 @@ def create_app(config_name=None):
             "frame-ancestors 'none'; "
             "base-uri 'self'; "
             "object-src 'none'; "
-            f"form-action {form_action}"
+            "form-action 'self'"
         )
         if request.is_secure:
             response.headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
