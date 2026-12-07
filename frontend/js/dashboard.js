@@ -376,9 +376,37 @@ function riskLabel(score, level) {
   if (lv.includes('critical') || s >= 85) return currentLang === 'ar' ? 'حرج' : 'Critical';
   if (lv.includes('high') || s >= 70) return currentLang === 'ar' ? 'عالٍ' : 'High';
   if (lv.includes('medium') || s >= 40) return currentLang === 'ar' ? 'متوسط' : 'Medium';
-  if (lv.includes('spam')) return 'Spam';
+  if (lv.includes('spam')) return currentLang === 'ar' ? 'سبام' : 'Spam';
   if (lv.includes('phish')) return currentLang === 'ar' ? 'تصيّد' : 'Phishing';
   return currentLang === 'ar' ? 'منخفض' : 'Low';
+}
+
+function localizeScanReason(text) {
+  const s = String(text == null ? '' : text);
+  if (currentLang !== 'ar' || !s) return s;
+  const rules = [
+    [/^Matches suspicious domain pattern:\s*(.*)$/i, 'يطابق نطاقاً مشبوهاً: $1'],
+    [/^Non-HTTPS/i, 'اتصال غير مشفّر (ليس HTTPS)'],
+    [/^Contains @ symbol/i, 'يحتوي رمز @ (تحويل محتمل للتصيّد)'],
+    [/^Contains IP address/i, 'يستخدم عنوان IP بدل اسم الموقع'],
+    [/^Unusually long URL/i, 'رابط طويل بشكل غير معتاد']
+  ];
+  for (const [re, ar] of rules) {
+    const m = s.match(re);
+    if (m) return ar.replace('$1', m[1] || '');
+  }
+  return s;
+}
+
+function classLabel(value) {
+  const v = String(value || '').toLowerCase();
+  if (!v) return '—';
+  if (currentLang !== 'ar') return value;
+  if (v.includes('phish')) return 'تصيّد';
+  if (v.includes('spam')) return 'سبام';
+  if (v.includes('urgent')) return 'استعجال';
+  if (v.includes('safe') || v.includes('ham')) return 'سليم';
+  return value;
 }
 
 function chipClass(score, level) {
@@ -2289,8 +2317,10 @@ document.getElementById('docScanBtn')?.addEventListener('click', async () => {
         currentLang === 'ar' ? 'روابط مشبوهة' : 'Suspicious URLs',
         urls.map(u => {
           if (typeof u === 'string') return u;
-          const risk = u.risk != null ? ` (risk ${u.risk})` : '';
-          const reasons = Array.isArray(u.reasons) ? ' — ' + u.reasons.join('; ') : '';
+          const risk = u.risk != null ? (currentLang === 'ar' ? ` (مخاطر ${u.risk})` : ` (risk ${u.risk})`) : '';
+          const reasons = Array.isArray(u.reasons) && u.reasons.length
+            ? ' — ' + u.reasons.map(localizeScanReason).join('؛ ')
+            : '';
           return (u.url || JSON.stringify(u)) + risk + reasons;
         })
       ]);
@@ -2300,7 +2330,7 @@ document.getElementById('docScanBtn')?.addEventListener('click', async () => {
         currentLang === 'ar' ? 'بطاقات ائتمان مكتشفة' : 'Credit cards detected',
         cards.map(c => {
           if (typeof c === 'string') return c;
-          const risk = c.risk != null ? ` (risk ${c.risk})` : '';
+          const risk = c.risk != null ? (currentLang === 'ar' ? ` (مخاطر ${c.risk})` : ` (risk ${c.risk})`) : '';
           return (c.card_number_masked || c.masked || c.number || JSON.stringify(c)) + risk;
         })
       ]);
@@ -2369,7 +2399,7 @@ document.getElementById('mailScanBtn')?.addEventListener('click', async () => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed');
     const scores = data.scores || data.category_scores || {};
-    const scoreRows = Object.entries(scores).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 10) / 10 : v]);
+    const scoreRows = Object.entries(scores).map(([k, v]) => [classLabel(k), typeof v === 'number' ? Math.round(v * 10) / 10 : v]);
     const lists = [];
     const hitsBag = data.hits || data.details?.hits || {};
     const spamHits = data.spam_hits || hitsBag.spam_hits || data.keyword_hits || data.details?.spam_hits || [];
@@ -2380,7 +2410,11 @@ document.getElementById('mailScanBtn')?.addEventListener('click', async () => {
     if (phishingHits.length) lists.push([currentLang === 'ar' ? 'مؤشرات تصيّد' : 'Phishing signals', phishingHits.map(fmtHit)]);
     if (spamHits.length) lists.push([currentLang === 'ar' ? 'كلمات سبام' : 'Spam keywords', spamHits.map(fmtHit)]);
     if (urgentHits.length) lists.push([currentLang === 'ar' ? 'كلمات استعجال' : 'Urgency keywords', urgentHits.map(h => typeof h === 'string' ? h : `${h.keyword || h.word || JSON.stringify(h)}${h.count ? ' ×' + h.count : ''}`)]);
-    if (linkIssues.length) lists.push([currentLang === 'ar' ? 'مشاكل الروابط' : 'Link issues', linkIssues.map(l => typeof l === 'string' ? l : (l.url || l.reason || JSON.stringify(l)))]);
+    if (linkIssues.length) lists.push([currentLang === 'ar' ? 'مشاكل الروابط' : 'Link issues', linkIssues.map(l => {
+      if (typeof l === 'string') return localizeScanReason(l);
+      const reason = l.reason ? localizeScanReason(l.reason) : '';
+      return (l.url || '') + (reason ? ' — ' + reason : (l.url ? '' : JSON.stringify(l)));
+    })]);
 
     renderResult(
       document.getElementById('mailResult'),
@@ -2388,7 +2422,7 @@ document.getElementById('mailScanBtn')?.addEventListener('click', async () => {
       data.risk_score ?? data.score,
       data.classification || data.risk_level,
       [
-        [currentLang === 'ar' ? 'التصنيف' : 'Class', data.classification || '—'],
+        [currentLang === 'ar' ? 'التصنيف' : 'Class', classLabel(data.classification)],
         [currentLang === 'ar' ? 'درجة المخاطر' : 'Risk', data.risk_score ?? data.score ?? '—'],
         [currentLang === 'ar' ? 'المستوى' : 'Level', riskLabel(data.risk_score, data.classification)],
         [currentLang === 'ar' ? 'طول النص' : 'Length', data.text_length || body.length]

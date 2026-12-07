@@ -7,7 +7,7 @@ function toggleLang() {
     html.setAttribute('lang', 'en');
     html.setAttribute('dir', 'ltr');
     document.getElementById('langBtn').innerText = 'العربية';
-    document.getElementById('brand-sub').innerText = 'Security Intelligence Platform';
+    document.getElementById('brand-sub').innerText = 'Security monitoring platform';
     document.getElementById('nav-how').innerText = 'How it works';
     document.getElementById('nav-modules').innerText = 'Modules';
     document.getElementById('nav-value').innerText = 'Features';
@@ -16,7 +16,7 @@ function toggleLang() {
     html.setAttribute('lang', 'ar');
     html.setAttribute('dir', 'rtl');
     document.getElementById('langBtn').innerText = 'English';
-    document.getElementById('brand-sub').innerText = 'منصة ذكاء أمني';
+    document.getElementById('brand-sub').innerText = 'منصة مراقبة أمنية';
     document.getElementById('nav-how').innerText = 'كيف تعمل';
     document.getElementById('nav-modules').innerText = 'الموديلات';
     document.getElementById('nav-value').innerText = 'المميزات';
