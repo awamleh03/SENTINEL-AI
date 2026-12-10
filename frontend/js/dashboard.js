@@ -1145,8 +1145,7 @@ const NL_PER_PAGE = 25;
 const CH_FIELDS = {
   email: [['to_address', 'cfgEmailTo', false], ['smtp_host', 'cfgSmtpHost', false], ['smtp_password', 'cfgSmtpPass', true]],
   slack: [['webhook_url', 'cfgSlackWebhook', true]],
-  telegram: [['bot_token', 'cfgTgToken', true], ['chat_id', 'cfgTgChat', false]],
-  whatsapp: [['access_token', 'cfgWaToken', true], ['phone_number_id', 'cfgWaPhone', false], ['to_number', 'cfgWaTo', false]]
+  telegram: [['bot_token', 'cfgTgToken', true], ['chat_id', 'cfgTgChat', false]]
 };
 
 const NL_STATUS_LABELS = {
@@ -1157,8 +1156,12 @@ const NL_STATUS_LABELS = {
   test: { ar: 'اختبار', en: 'Test' }
 };
 
+function channelTypeValue() {
+  return String(document.getElementById('chTypeInput').value || '').trim().toLowerCase();
+}
+
 function toggleCfgGroups() {
-  const type = document.getElementById('chTypeInput').value;
+  const type = channelTypeValue();
   document.querySelectorAll('.cfg-group').forEach(el => {
     el.style.display = (el.getAttribute('data-ct') === type) ? '' : 'none';
   });
@@ -1275,7 +1278,7 @@ function buildChConfig(type) {
 }
 
 async function saveChannel() {
-  const type = document.getElementById('chTypeInput').value;
+  const type = channelTypeValue();
   const name = document.getElementById('chNameInput').value.trim();
   if (!name) { showToast(t('site_name_required'), 'error'); return; }
   const payload = {

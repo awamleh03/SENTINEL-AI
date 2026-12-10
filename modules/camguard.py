@@ -369,7 +369,8 @@ def analyze():
                     f'Camera {camera_id}: risk score {result["risk_score"]}. '
                     f'Objects detected: {len(yolo_detections)}.'
                 ),
-                alert_metadata={'scan_id': scan_id, 'tags': scene['tags'], 'camera_id': camera_id}
+                alert_metadata={'scan_id': scan_id, 'tags': scene['tags'], 'camera_id': camera_id},
+                notify=True,
             )
 
         return jsonify(result), 200

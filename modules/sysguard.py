@@ -321,7 +321,8 @@ def status():
                     source='sysguard',
                     severity=a.get('severity', 'medium'),
                     title=a.get('title', 'System alert'),
-                    message=a.get('detail', '')
+                    message=a.get('detail', ''),
+                    notify=True,
                 )
         return jsonify(result), 200
     except Exception as e:

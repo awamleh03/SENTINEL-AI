@@ -410,7 +410,8 @@ def analyze():
                 severity='high' if result['risk_score'] >= 70 else 'medium',
                 title=f'ScanGuard: {result["risk_level"].capitalize()} risk detected',
                 message=f'{result["total_issues_found"]} issues found in {filename or "input"}.',
-                alert_metadata={'scan_id': scan_id}
+                alert_metadata={'scan_id': scan_id},
+                notify=True,
             )
 
         logger.info(f"ScanGuard analyze: {result['total_issues_found']} issues, risk={result['risk_score']}")

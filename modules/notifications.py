@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 notifications_bp = Blueprint('notifications', __name__, url_prefix='/api')
 
-CHANNEL_TYPES = ('email', 'slack', 'telegram', 'whatsapp')
+CHANNEL_TYPES = ('email', 'slack', 'telegram')
 SEVERITY_ORDER = {'info': 0, 'low': 1, 'medium': 2, 'high': 3, 'critical': 4}
 DEFAULT_PER_PAGE = 50
 MAX_PER_PAGE = 200
@@ -207,8 +207,10 @@ def deliver(app, channel, subject, body):
     """Deliver a message through a channel. Returns (ok, error_message).
 
     Honours `NOTIFY_DRY_RUN`: when enabled, transports are not invoked and the
-    call reports success without sending (used by tests).
+    call reports success without sending (used by tests). WhatsApp is disabled.
     """
+    if channel.channel_type == 'whatsapp':
+        return False, 'whatsapp_disabled'
     if app.config.get('NOTIFY_DRY_RUN'):
         return True, None
     transport = _TRANSPORTS.get(channel.channel_type)
@@ -356,6 +358,8 @@ def dispatch_event(app, event):
     for ch in channels:
         # A site-specific channel only applies to its own site; account-level
         # channels (site_id is None) apply to every site.
+        if ch.channel_type == 'whatsapp':
+            continue
         if ch.site_id is not None and ch.site_id != event.site_id:
             continue
         if not _meets_severity(event, ch.min_severity):
@@ -380,7 +384,7 @@ def list_channels():
 @token_required
 def create_channel():
     data = request.get_json(silent=True) or {}
-    channel_type = (data.get('channel_type') or '').strip()
+    channel_type = (data.get('channel_type') or '').strip().lower()
     name = (data.get('name') or '').strip()
     config = data.get('config') or {}
     site_id = data.get('site_id')

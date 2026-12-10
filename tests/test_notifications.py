@@ -57,10 +57,33 @@ class NotificationChannelTests(unittest.TestCase):
                                 json={'channel_type': 'pigeon', 'name': 'x', 'config': {}})
         self.assertEqual(resp.status_code, 400)
 
+    def test_whatsapp_cannot_be_created(self):
+        resp = self.client.post('/api/notifications/channels', headers=_auth(self.token_a), json={
+            'channel_type': 'whatsapp', 'name': 'wa',
+            'config': {
+                'access_token': 'A' * 24,
+                'phone_number_id': '123456789012345',
+                'to_number': '966500000000',
+            },
+        })
+        self.assertEqual(resp.status_code, 400)
+
     def test_create_requires_required_fields(self):
         resp = self.client.post('/api/notifications/channels', headers=_auth(self.token_a),
                                 json={'channel_type': 'telegram', 'name': 'tg', 'config': {'chat_id': '1'}})
         self.assertEqual(resp.status_code, 400)
+
+    def test_channel_type_accepts_display_case(self):
+        resp = self.client.post('/api/notifications/channels', headers=_auth(self.token_a), json={
+            'channel_type': 'Telegram',
+            'name': 'ops telegram',
+            'config': {
+                'bot_token': '123456789:AAExampleTelegramBotTokenX',
+                'chat_id': '123456789',
+            },
+        })
+        self.assertEqual(resp.status_code, 201, resp.get_json())
+        self.assertEqual(resp.get_json()['channel']['channel_type'], 'telegram')
 
     def test_new_channel_is_unverified_and_disabled(self):
         ch = self._email_channel(self.token_a)

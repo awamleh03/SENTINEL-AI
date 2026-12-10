@@ -4,7 +4,10 @@ import logging
 import datetime
 from logging.handlers import RotatingFileHandler
 
+from dotenv import load_dotenv
+
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+load_dotenv()
 
 from flask import Flask, jsonify, send_from_directory, request
 from flask_cors import CORS
@@ -25,12 +28,6 @@ from modules.policies import policies_bp
 from modules.ratelimit import ratelimit_bp
 from modules.botguard import botguard_bp
 from modules.acl import acl_bp
-import os
-from dotenv import load_dotenv
-load_dotenv()
-
-# تحميل متغيرات البيئة من ملف .env الموجود في الجذر
-load_dotenv()
 
 def _setup_logging(app):
     log_dir = app.config.get('LOG_DIR')

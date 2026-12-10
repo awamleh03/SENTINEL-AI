@@ -440,7 +440,8 @@ def classify():
                 severity='high' if result['risk_score'] >= 70 else 'medium',
                 title=f'{result["classification"]} email detected',
                 message=f'Email from {sender[:100] if sender else "unknown"} with subject "{subject[:150]}" was classified as {result["classification"]} with risk score {result["risk_score"]}',
-                alert_metadata={'scan_id': scan_id, 'classification': result['classification']}
+                alert_metadata={'scan_id': scan_id, 'classification': result['classification']},
+                notify=True,
             )
 
         logger.info(f"MailGuard classification: {result['classification']} (risk={result['risk_score']})")

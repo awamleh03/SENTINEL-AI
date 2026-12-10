@@ -20,7 +20,7 @@ except ImportError:
     PdfReader = None
 
 from modules.auth import scanner_token_required
-from modules.database import db, save_scan_record
+from modules.database import db, save_scan_record, save_alert_record
 from modules.request_limit import caller_key, enforce
 
 _MAX_TEXT = 1_000_000
@@ -283,6 +283,17 @@ def scan_pdf():
             raw_input_size=len(text or '')
         )
         result['scan_id'] = scan_id
+        if result['risk_score'] >= 40:
+            save_alert_record(
+                current_app._get_current_object(),
+                user_id=user_id,
+                source='docguard',
+                severity='high' if result['risk_score'] >= 70 else 'medium',
+                title=f'DocGuard: {result["risk_level"]} risk in {filename}',
+                message=f'{result["issues_found"]} issues found. Risk score {result["risk_score"]}.',
+                alert_metadata={'scan_id': scan_id, 'risk_level': result['risk_level']},
+                notify=True,
+            )
         logger.info(f"DocGuard scan completed for {filename}: risk={result['risk_score']}")
         return jsonify(result), 200
     except Exception:

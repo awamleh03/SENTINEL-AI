@@ -920,8 +920,34 @@ def save_scan_record(app, user_id, module, target, risk_score, details, raw_inpu
         return None
 
 
-def save_alert_record(app, user_id, source, severity, title, message, alert_metadata=None, site_id=None):
+def notify_scan_threat(app, user_id, source, severity, title, message, details=None):
+    """Fan a scanner finding out to the account's verified notification channels.
+
+    Guest/demo scans have no user_id and are skipped. BotGuard already records
+    a SecurityEvent itself and must not call this.
+    """
+    if not user_id:
+        return None
+    decision = 'deny' if severity in ('high', 'critical') else 'monitor'
+    payload = {'title': title, 'message': message}
+    if isinstance(details, dict):
+        for key, value in details.items():
+            if key not in payload:
+                payload[key] = value
+    return record_security_event(
+        app,
+        event_type='scan',
+        user_id=user_id,
+        threat_type=source,
+        decision=decision,
+        action_taken='monitored',
+        details=payload,
+    )
+
+
+def save_alert_record(app, user_id, source, severity, title, message, alert_metadata=None, site_id=None, notify=False):
     import json
+    alert_id = None
     try:
         with app.app_context():
             alert = Alert(
@@ -935,11 +961,22 @@ def save_alert_record(app, user_id, source, severity, title, message, alert_meta
             )
             db.session.add(alert)
             db.session.commit()
-            return alert.id
+            alert_id = alert.id
     except Exception as e:
         logger.error(f"Failed to save alert record: {str(e)}")
         db.session.rollback()
         return None
+    if notify and user_id and alert_id:
+        notify_scan_threat(
+            app,
+            user_id=user_id,
+            source=source,
+            severity=severity,
+            title=title,
+            message=message,
+            details=alert_metadata if isinstance(alert_metadata, dict) else None,
+        )
+    return alert_id
 
 
 # Keys whose values must never be persisted in an event's `details` payload.
