@@ -85,6 +85,18 @@ class NotificationChannelTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 201, resp.get_json())
         self.assertEqual(resp.get_json()['channel']['channel_type'], 'telegram')
 
+    def test_create_telegram_lowercase_saves(self):
+        resp = self.client.post('/api/notifications/channels', headers=_auth(self.token_a), json={
+            'channel_type': 'telegram',
+            'name': 'ops telegram lower',
+            'config': {
+                'bot_token': '123456789:AAExampleTelegramBotTokenX',
+                'chat_id': '123456789',
+            },
+        })
+        self.assertEqual(resp.status_code, 201, resp.get_json())
+        self.assertEqual(resp.get_json()['channel']['channel_type'], 'telegram')
+
     def test_new_channel_is_unverified_and_disabled(self):
         ch = self._email_channel(self.token_a)
         self.assertFalse(ch['is_verified'])

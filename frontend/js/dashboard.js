@@ -301,9 +301,11 @@ function setLang(lang) {
   document.getElementById('btn-en').classList.toggle('active', lang === 'en');
   const dict = i18n[lang];
   document.querySelectorAll('[data-i18n]').forEach(el => {
+    if (el.tagName === 'OPTION') return;
     const k = el.getAttribute('data-i18n');
     if (dict[k]) el.textContent = dict[k];
   });
+  fillChannelTypeOptions();
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
     const k = el.getAttribute('data-i18n-placeholder');
     if (dict[k]) el.placeholder = dict[k];
@@ -1142,6 +1144,12 @@ let nlPages = 1;
 let chEditingId = null;
 const NL_PER_PAGE = 25;
 
+const CH_TYPE_VALUES = ['email', 'slack', 'telegram'];
+const CH_TYPE_ALIASES = {
+  email: 'email', slack: 'slack', telegram: 'telegram',
+  Email: 'email', Slack: 'slack', Telegram: 'telegram',
+  'بريد': 'email', 'سلاك': 'slack', 'تيليجرام': 'telegram'
+};
 const CH_FIELDS = {
   email: [['to_address', 'cfgEmailTo', false], ['smtp_host', 'cfgSmtpHost', false], ['smtp_password', 'cfgSmtpPass', true]],
   slack: [['webhook_url', 'cfgSlackWebhook', true]],
@@ -1156,8 +1164,28 @@ const NL_STATUS_LABELS = {
   test: { ar: 'اختبار', en: 'Test' }
 };
 
+function fillChannelTypeOptions() {
+  const sel = document.getElementById('chTypeInput');
+  if (!sel) return;
+  const current = channelTypeValue();
+  sel.innerHTML = CH_TYPE_VALUES.map(function (type) {
+    return '<option value="' + type + '">' + esc(t('ch_type_' + type)) + '</option>';
+  }).join('');
+  sel.value = CH_TYPE_VALUES.indexOf(current) >= 0 ? current : 'email';
+}
+
 function channelTypeValue() {
-  return String(document.getElementById('chTypeInput').value || '').trim().toLowerCase();
+  const sel = document.getElementById('chTypeInput');
+  if (!sel) return 'email';
+  const opt = sel.options[sel.selectedIndex];
+  const attr = opt ? String(opt.getAttribute('value') || '').trim().toLowerCase() : '';
+  if (attr === 'email' || attr === 'slack' || attr === 'telegram') return attr;
+  const raw = String(sel.value || '').trim().toLowerCase();
+  if (raw === 'email' || raw === 'slack' || raw === 'telegram') return raw;
+  const label = String((opt && opt.textContent) || '').trim();
+  const aliased = CH_TYPE_ALIASES[label] || CH_TYPE_ALIASES[label.toLowerCase()];
+  if (aliased) return aliased;
+  return CH_TYPE_VALUES[sel.selectedIndex] || 'email';
 }
 
 function channelTypeLabel(type) {
@@ -1286,6 +1314,10 @@ async function saveChannel() {
   const type = channelTypeValue();
   const name = document.getElementById('chNameInput').value.trim();
   if (!name) { showToast(t('site_name_required'), 'error'); return; }
+  if (CH_TYPE_VALUES.indexOf(type) < 0) {
+    showToast(t('err_generic'), 'error');
+    return;
+  }
   const payload = {
     name,
     min_severity: document.getElementById('chMinSevInput').value,
@@ -1296,14 +1328,15 @@ async function saveChannel() {
 
   try {
     let res;
+    const jsonHeaders = { ...authHeaders(), 'Content-Type': 'application/json' };
     if (chEditingId) {
       res = await fetch('/api/notifications/channels/' + chEditingId, {
-        method: 'PATCH', headers: authHeaders(), body: JSON.stringify(payload)
+        method: 'PATCH', headers: jsonHeaders, body: JSON.stringify(payload)
       });
     } else {
-      payload.channel_type = type;
+      payload.channel_type = ({ email: 'email', slack: 'slack', telegram: 'telegram' })[type];
       res = await fetch('/api/notifications/channels', {
-        method: 'POST', headers: authHeaders(), body: JSON.stringify(payload)
+        method: 'POST', headers: jsonHeaders, body: JSON.stringify(payload)
       });
     }
     const data = await res.json();
