@@ -95,7 +95,7 @@ const i18n = {
     ch_type: 'النوع', ch_name: 'الاسم', ch_site: 'الموقع', ch_all_sites: 'كل المواقع', ch_min_sev: 'أدنى خطورة',
     cfg_to: 'البريد المستلم', cfg_smtp_host: 'SMTP Host (اختياري)', cfg_smtp_pass: 'SMTP Password (اختياري)',
     cfg_webhook: 'Webhook URL', cfg_bot: 'Bot Token', cfg_chat: 'Chat ID',
-    cfg_wa_token: 'Access Token', cfg_wa_phone: 'Phone Number ID', cfg_wa_to: 'رقم المستلم',
+    ch_type_email: 'بريد', ch_type_slack: 'سلاك', ch_type_telegram: 'تيليجرام',
     ch_verified: 'مُوثّقة', ch_unverified: 'غير مُوثّقة', ch_enabled: 'مفعّلة', ch_disabled: 'معطّلة',
     ch_test: 'اختبار', ch_enable: 'تفعيل', ch_disable: 'تعطيل', ch_delete: 'حذف', ch_edit: 'تعديل',
     ch_confirm_delete: 'حذف القناة؟', ch_saved: 'تم حفظ القناة', ch_deleted: 'تم حذف القناة',
@@ -213,7 +213,7 @@ const i18n = {
     ch_type: 'Type', ch_name: 'Name', ch_site: 'Site', ch_all_sites: 'All sites', ch_min_sev: 'Min severity',
     cfg_to: 'Recipient email', cfg_smtp_host: 'SMTP Host (optional)', cfg_smtp_pass: 'SMTP Password (optional)',
     cfg_webhook: 'Webhook URL', cfg_bot: 'Bot Token', cfg_chat: 'Chat ID',
-    cfg_wa_token: 'Access Token', cfg_wa_phone: 'Phone Number ID', cfg_wa_to: 'Recipient number',
+    ch_type_email: 'Email', ch_type_slack: 'Slack', ch_type_telegram: 'Telegram',
     ch_verified: 'Verified', ch_unverified: 'Unverified', ch_enabled: 'Enabled', ch_disabled: 'Disabled',
     ch_test: 'Test', ch_enable: 'Enable', ch_disable: 'Disable', ch_delete: 'Delete', ch_edit: 'Edit',
     ch_confirm_delete: 'Delete this channel?', ch_saved: 'Channel saved', ch_deleted: 'Channel deleted',
@@ -1160,6 +1160,11 @@ function channelTypeValue() {
   return String(document.getElementById('chTypeInput').value || '').trim().toLowerCase();
 }
 
+function channelTypeLabel(type) {
+  const key = 'ch_type_' + String(type || '').toLowerCase();
+  return t(key) !== key ? t(key) : String(type || '—');
+}
+
 function toggleCfgGroups() {
   const type = channelTypeValue();
   document.querySelectorAll('.cfg-group').forEach(el => {
@@ -1200,12 +1205,12 @@ function renderChannels(channels) {
     return;
   }
   wrap.className = 'overflow-x';
-  wrap.innerHTML = `<table class="data-table"><thead><tr>
+    wrap.innerHTML = `<table class="data-table"><thead><tr>
       <th>${t('th_ch_name')}</th><th>${t('th_ch_type')}</th><th>${t('th_ch_site')}</th>
       <th>${t('th_ch_status')}</th><th>${t('th_ch_actions')}</th>
-    </tr></thead><tbody>${channels.map(ch => `<tr>
+    </tr></thead><tbody>${channels.filter(ch => ch.channel_type !== 'whatsapp').map(ch => `<tr>
       <td>${esc(ch.name)}</td>
-      <td>${esc(ch.channel_type)}</td>
+      <td>${esc(channelTypeLabel(ch.channel_type))}</td>
       <td>${ch.site_id == null ? '—' : esc(ch.site_id)}</td>
       <td>${chStatusChips(ch)}</td>
       <td>
@@ -1374,7 +1379,7 @@ async function loadNotifLog() {
         <th>${t('nl_subject')}</th><th>${t('nl_detail')}</th>
       </tr></thead><tbody>${items.map(l => `<tr>
         <td>${esc(fmtTime(l.created_at))}</td>
-        <td>${esc(l.channel_type || '—')}</td>
+        <td>${esc(channelTypeLabel(l.channel_type))}</td>
         <td>${esc(evLabel(NL_STATUS_LABELS, l.status))}</td>
         <td>${esc(l.subject || '—')}</td>
         <td>${esc(l.detail || '—')}</td>
