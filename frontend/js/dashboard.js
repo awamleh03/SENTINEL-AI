@@ -318,6 +318,8 @@ function setLang(lang) {
   if (!isSignedIn()) {
     document.getElementById('authLabel').textContent = dict.guest;
     document.getElementById('authRole').textContent = dict.not_signed;
+  } else {
+    document.getElementById('authRole').textContent = dict.signed_in;
   }
 }
 
