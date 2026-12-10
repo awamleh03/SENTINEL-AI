@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sentinel | اعرف وش يصير في موقعك</title>
-  <meta name="description" content="Sentinel يراقب الطلبات على موقعك، ويكشف البوتات والسلوك المشبوه، ويوصلك تنبيه على واتساب أو تيليجرام أو سلاك أو البريد. ومعه فاحصات للملفات والإيميلات والأكواد من نفس اللوحة." />
+  <meta name="description" content="Sentinel يراقب الطلبات على موقعك، ويكشف البوتات والسلوك المشبوه، ويوصلك تنبيه على البريد أو سلاك أو تيليجرام. ومعه فاحصات للملفات والإيميلات والأكواد من نفس اللوحة." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -38,8 +38,8 @@
       <div class="hero-grid">
         <div class="hero-copy">
           <h1 data-ar="اعرف وش يصير في موقعك، أول بأول." data-en="Know what's happening on your site, as it happens.">اعرف وش يصير في موقعك، أول بأول.</h1>
-          <p class="lead" data-ar="Sentinel يراقب الطلبات على موقعك، ويكشف البوتات والسلوك المشبوه، ويوصلك تنبيه على واتساب أو تيليجرام أو سلاك أو البريد. ومعه فاحصات للملفات والإيميلات والأكواد من نفس اللوحة." data-en="Sentinel watches requests on your site, detects bots and suspicious behavior, and alerts you on WhatsApp, Telegram, Slack, or email. File, email, and code scanners sit on the same dashboard.">
-            Sentinel يراقب الطلبات على موقعك، ويكشف البوتات والسلوك المشبوه، ويوصلك تنبيه على واتساب أو تيليجرام أو سلاك أو البريد. ومعه فاحصات للملفات والإيميلات والأكواد من نفس اللوحة.
+          <p class="lead" data-ar="Sentinel يراقب الطلبات على موقعك، ويكشف البوتات والسلوك المشبوه، ويوصلك تنبيه على البريد أو سلاك أو تيليجرام. ومعه فاحصات للملفات والإيميلات والأكواد من نفس اللوحة." data-en="Sentinel watches requests on your site, detects bots and suspicious behavior, and alerts you on email, Slack, or Telegram. File, email, and code scanners sit on the same dashboard.">
+            Sentinel يراقب الطلبات على موقعك، ويكشف البوتات والسلوك المشبوه، ويوصلك تنبيه على البريد أو سلاك أو تيليجرام. ومعه فاحصات للملفات والإيميلات والأكواد من نفس اللوحة.
           </p>
           <div class="hero-cta">
             <a href="dashboard.html?demo=doc" class="btn">
@@ -53,12 +53,13 @@
         </div>
         <div class="board">
           <div class="board-head">
-            <strong data-ar="مثال تنبيه واتساب" data-en="WhatsApp alert example">مثال تنبيه واتساب</strong>
+            <strong data-ar="مثال تنبيه بريد" data-en="Email alert example">مثال تنبيه بريد</strong>
             <span class="status-ok" data-ar="للعرض فقط" data-en="Sample only">للعرض فقط</span>
           </div>
-          <p class="board-note" data-ar="يصل بعد ربط القناة واختبارها. الحقول كما في الرسالة: نوع الحدث، القرار، المسار، وعنوان IP." data-en="Arrives after you connect and test a channel. Same fields as the real message: event, decision, path, and IP.">يصل بعد ربط القناة واختبارها. الحقول كما في الرسالة: نوع الحدث، القرار، المسار، وعنوان IP.</p>
+          <p class="board-note" data-ar="يصل بعد ربط قناة البريد واختبارها. الموضوع والحقول كما في الرسالة الحقيقية." data-en="Arrives after you connect and test an email channel. Subject and fields match the real message.">يصل بعد ربط قناة البريد واختبارها. الموضوع والحقول كما في الرسالة الحقيقية.</p>
           <div class="alert-bubble">
-            <div class="alert-from">Sentinel</div>
+            <div class="alert-from">[Sentinel] bot_suspected (medium)</div>
+            <div class="alert-line"><span data-ar="من" data-en="From">من</span><b dir="ltr">sentinel@example.com</b></div>
             <div class="alert-line"><span data-ar="الحدث" data-en="Event">الحدث</span><b data-ar="اشتباه بوت" data-en="Bot suspicion">اشتباه بوت</b></div>
             <div class="alert-line"><span data-ar="الشدة" data-en="Severity">الشدة</span><b data-ar="متوسط" data-en="Medium">متوسط</b></div>
             <div class="alert-line"><span data-ar="القرار" data-en="Decision">القرار</span><b data-ar="مراقبة" data-en="Monitor">مراقبة</b></div>
@@ -103,7 +104,7 @@
       </div>
       <div class="row">
         <h3 data-ar="تنبيه فوري على قناتك" data-en="Instant alert on your channel">تنبيه فوري على قناتك</h3>
-        <p data-ar="اربط واتساب أو تيليجرام أو سلاك أو البريد، ويوصلك تنبيه لحظة تسجيل الحدث، بدون ما تفتح اللوحة. والأحداث المتشابهة تتجمّع عشان ما تزعجك الرسائل." data-en="Connect WhatsApp, Telegram, Slack, or email, and you get an alert when the event is saved, without opening the dashboard. Similar events are grouped so messages do not flood you.">اربط واتساب أو تيليجرام أو سلاك أو البريد، ويوصلك تنبيه لحظة تسجيل الحدث، بدون ما تفتح اللوحة. والأحداث المتشابهة تتجمّع عشان ما تزعجك الرسائل.</p>
+        <p data-ar="اربط البريد أو سلاك أو تيليجرام، ويوصلك تنبيه لحظة تسجيل الحدث، بدون ما تفتح اللوحة. والأحداث المتشابهة تتجمّع عشان ما تزعجك الرسائل." data-en="Connect email, Slack, or Telegram, and you get an alert when the event is saved, without opening the dashboard. Similar events are grouped so messages do not flood you.">اربط البريد أو سلاك أو تيليجرام، ويوصلك تنبيه لحظة تسجيل الحدث، بدون ما تفتح اللوحة. والأحداث المتشابهة تتجمّع عشان ما تزعجك الرسائل.</p>
       </div>
       <div class="row">
         <h3 data-ar="لوحة واحدة بدل أدوات متعددة" data-en="One dashboard instead of many tools">لوحة واحدة بدل أدوات متعددة</h3>
